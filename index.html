@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f5f2e9">
+  <title>Books Wrapped</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css"><script src="https://telegram.org/js/telegram-web-app.js"></script><script src="app.js" defer></script>
+</head>
+<body><div class="page-shell">
+  <header class="topbar"><a class="wordmark" href="#top"><span class="mark">b.</span><span>books <strong>wrapped</strong></span></a><span class="topbar-note"><i></i>Your reading, in stories</span></header>
+  <main id="top">
+    <section class="intro"><div class="eyebrow">A little look back</div><h1>Your year<br><em>between the covers.</em></h1><p>Add the books you finish and see the places, genres, and stories that stayed with you.</p></section>
+    <section class="wrapped-section" aria-labelledby="wrapped-heading">
+      <div class="section-heading"><div><div class="eyebrow">Your personal edition</div><h2 id="wrapped-heading">The reading recap</h2></div><label class="year-picker">Year <select id="year-select" aria-label="Choose reading year"></select></label></div>
+      <div class="recap-actions"><p id="export-message" role="status"></p><button id="download-cards" class="outline-button" type="button">Download cards <span>↓</span></button><button id="share-cards" class="primary-small-button" type="button">Share cards <span>↗</span></button></div>
+      <div class="story-grid">
+        <article class="story-card cover-card" aria-live="polite"><div class="cover-top"><span>BOOKS WRAPPED</span><span id="cover-year">2026</span></div><div class="cover-copy"><div class="cover-kicker">A year in reading</div><div class="cover-number" id="book-total">0</div><h3 id="cover-title">Every story starts somewhere.</h3><p id="cover-caption">Add your first finished book to begin your recap.</p></div><div class="cover-art" aria-hidden="true"><span></span><span></span><span></span><span></span><i></i></div><div class="cover-footer"><span>YOUR READING STORY</span><span>✳</span></div></article>
+        <article class="story-card detail-card genre-card"><div class="card-label"><span class="card-index">01</span><span>THE GENRE MOOD</span></div><div class="detail-content"><p class="detail-overline">You came back to</p><h3 id="top-genre">Your next favorite</h3><p class="detail-support" id="genre-support">Add genres to your books to see what you loved most.</p></div><div class="genre-orbit" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="orbit orbit-three"></span><b>✳</b></div><div class="detail-bottom"><span>Most-read genre</span><span id="genre-count">—</span></div></article>
+        <article class="story-card detail-card setting-card"><div class="card-label"><span class="card-index">02</span><span>PLACES IN STORIES</span></div><div class="detail-content"><p class="detail-overline">Your stories took you to</p><h3 id="top-setting">Somewhere wonderful</h3><p class="detail-support" id="setting-support">Add a setting to a book to start your story map.</p></div><div class="setting-art" aria-hidden="true"><span class="sun"></span><span class="hill hill-back"></span><span class="hill hill-front"></span><span class="path"></span></div><div class="detail-bottom"><span>Most-visited setting</span><span id="setting-count">—</span></div></article>
+      </div>
+    </section>
+    <section class="library-section" aria-labelledby="library-heading">
+      <div class="section-heading library-heading"><div><div class="eyebrow">Keep your stories together</div><h2 id="library-heading">Your reading list</h2></div><span id="list-count" class="list-count">0 books</span></div>
+      <div class="library-layout">
+        <form id="book-form" class="entry-panel"><div class="form-heading"><span class="form-icon">＋</span><div><h3 id="form-title">Add a finished book</h3><p>A few details make your recap more personal.</p></div></div>
+          <label class="field-label" for="title">Book title <span>required</span></label><input id="title" name="title" maxlength="120" placeholder="The book you just finished" required>
+          <div class="form-row"><div><label class="field-label" for="author">Author</label><input id="author" name="author" maxlength="100" placeholder="Author name"></div><div><label class="field-label" for="finished">Finished on <span>required</span></label><input id="finished" name="finished" type="date" required></div></div>
+          <label class="field-label" for="genres">Genres <span>separate with commas</span></label><input id="genres" name="genres" maxlength="160" placeholder="Fantasy, mystery, literary fiction">
+          <label class="field-label" for="settings">Where does the story happen? <span>optional</span></label><input id="settings" name="settings" maxlength="160" placeholder="Japan, a small coastal town…">
+          <div class="form-actions"><button class="primary-button" type="submit"><span id="submit-label">Add to my reading list</span><span>↗</span></button><button id="cancel-edit" class="cancel-button" type="button" hidden>Cancel edit</button></div><p id="form-message" class="form-message" role="status"></p><p class="privacy-note"><span>◌</span>Your list is saved in this browser on this device for now.</p>
+        </form>
+        <div class="book-list-panel"><div id="empty-state" class="empty-state"><div class="empty-icon">✳</div><h3>Your next story goes here.</h3><p>Add a finished book and your reading recap will start to take shape.</p></div><ul id="book-list" class="book-list" aria-label="Books in your reading list"></ul></div>
+      </div>
+    </section>
+  </main>
+  <footer class="footer"><span>Made for readers and their many shelves.</span><span>BOOKS WRAPPED <b>✳</b></span></footer>
+</div></body></html>

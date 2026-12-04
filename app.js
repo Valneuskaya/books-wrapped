@@ -1,0 +1,366 @@
+(() => {
+  const STORAGE_KEY = "books-wrapped-library-v1";
+  const currentYear = new Date().getFullYear();
+  const form = document.querySelector("#book-form");
+  const titleInput = document.querySelector("#title");
+  const authorInput = document.querySelector("#author");
+  const finishedInput = document.querySelector("#finished");
+  const genresInput = document.querySelector("#genres");
+  const settingsInput = document.querySelector("#settings");
+  const yearSelect = document.querySelector("#year-select");
+  const bookList = document.querySelector("#book-list");
+  const emptyState = document.querySelector("#empty-state");
+  const formMessage = document.querySelector("#form-message");
+  const formTitle = document.querySelector("#form-title");
+  const submitLabel = document.querySelector("#submit-label");
+  const cancelEditButton = document.querySelector("#cancel-edit");
+  const exportMessage = document.querySelector("#export-message");
+  const downloadCardsButton = document.querySelector("#download-cards");
+  const shareCardsButton = document.querySelector("#share-cards");
+  const telegramInitData = window.Telegram?.WebApp?.initData || "";
+  const cloudMode = Boolean(telegramInitData);
+  let books = cloudMode ? [] : loadBooks();
+  let selectedYear = currentYear;
+  let editingId = null;
+  let cloudReady = !cloudMode;
+
+  if (window.Telegram?.WebApp) {
+    window.Telegram.WebApp.ready();
+    window.Telegram.WebApp.expand();
+  }
+
+  finishedInput.value = new Date().toISOString().slice(0, 10);
+  if (cloudMode) {
+    setAppBusy(true);
+    formMessage.textContent = "Loading your reading list…";
+    loadCloudBooks();
+  } else {
+    refresh();
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const title = titleInput.value.trim();
+    const finished = finishedInput.value;
+    if (!title || !finished) return;
+    const nextBook = {
+      id: editingId || makeId(), title, author: authorInput.value.trim(), finished,
+      genres: splitTags(genresInput.value), settings: splitTags(settingsInput.value),
+    };
+    const previousBooks = books.slice();
+    if (editingId) books = books.map((book) => book.id === editingId ? nextBook : book);
+    else books.push(nextBook);
+    selectedYear = Number(finished.slice(0, 4));
+    try { await saveBooks(); }
+    catch (error) {
+      books = previousBooks;
+      refresh();
+      formMessage.textContent = error.message || "Could not save your book.";
+      return;
+    }
+    const wasEditing = Boolean(editingId);
+    clearEditor();
+    formMessage.textContent = wasEditing ? "Book updated." : "Added to your reading list.";
+    refresh();
+    titleInput.focus();
+  });
+
+  yearSelect.addEventListener("change", () => { selectedYear = Number(yearSelect.value); refresh(); });
+  cancelEditButton.addEventListener("click", () => { clearEditor(); formMessage.textContent = "Edit cancelled."; });
+  downloadCardsButton.addEventListener("click", async () => {
+    await withExportState(async () => {
+      const files = await makeCardFiles();
+      downloadFiles(files);
+      exportMessage.textContent = `Downloaded ${files.length} recap cards.`;
+    });
+  });
+  shareCardsButton.addEventListener("click", async () => {
+    await withExportState(async () => {
+      const files = await makeCardFiles();
+      if (navigator.share && navigator.canShare?.({ files })) {
+        try {
+          await navigator.share({ files, title: `Books Wrapped ${selectedYear}` });
+          exportMessage.textContent = "Your recap cards are ready to share.";
+        } catch (error) {
+          if (error.name !== "AbortError") throw error;
+        }
+      } else {
+        downloadFiles(files);
+        exportMessage.textContent = "File sharing isn’t available here, so the cards were downloaded instead.";
+      }
+    });
+  });
+  bookList.addEventListener("click", async (event) => {
+    const button = event.target.closest("button[data-delete], button[data-edit]");
+    if (!button) return;
+    if (button.dataset.edit) {
+      const book = books.find((entry) => entry.id === button.dataset.edit);
+      if (book) beginEdit(book);
+      return;
+    }
+    const previousBooks = books;
+    books = books.filter((book) => book.id !== button.dataset.delete);
+    if (editingId === button.dataset.delete) clearEditor();
+    try { await saveBooks(); }
+    catch (error) {
+      books = previousBooks;
+      refresh();
+      formMessage.textContent = error.message || "Could not remove your book.";
+      return;
+    }
+    formMessage.textContent = "Book removed.";
+    refresh();
+  });
+
+  function loadBooks() {
+    try {
+      const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      return Array.isArray(data) ? data.filter((book) => book && typeof book.id === "string" && typeof book.title === "string" && /^\d{4}-\d{2}-\d{2}$/.test(book.finished)) : [];
+    } catch { return []; }
+  }
+
+  async function saveBooks() {
+    if (cloudMode) {
+      const response = await fetch("/.netlify/functions/library", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: `tma ${telegramInitData}` },
+        body: JSON.stringify({ books }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Could not sync your reading list.");
+      return;
+    }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(books)); }
+    catch { throw new Error("Could not save on this device. Check your browser storage settings."); }
+  }
+
+  async function loadCloudBooks() {
+    try {
+      const response = await fetch("/.netlify/functions/library", {
+        headers: { Authorization: `tma ${telegramInitData}` },
+        cache: "no-store",
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Could not load your reading list.");
+      books = Array.isArray(result.books) ? result.books : [];
+      cloudReady = true;
+      formMessage.textContent = "Your list is saved to your Telegram account.";
+    } catch (error) {
+      formMessage.textContent = error.message || "Could not load your reading list. Reopen the app and try again.";
+    } finally {
+      refresh();
+      setAppBusy(!cloudReady);
+    }
+  }
+
+  function setAppBusy(busy) {
+    [...form.elements].forEach((element) => { element.disabled = busy; });
+    yearSelect.disabled = busy;
+    downloadCardsButton.disabled = busy;
+    shareCardsButton.disabled = busy;
+  }
+
+  function splitTags(value) { return value.split(",").map((part) => part.trim()).filter(Boolean).slice(0, 12); }
+  function makeId() { return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
+
+  function beginEdit(book) {
+    editingId = book.id;
+    titleInput.value = book.title;
+    authorInput.value = book.author || "";
+    finishedInput.value = book.finished;
+    genresInput.value = (book.genres || []).join(", ");
+    settingsInput.value = (book.settings || []).join(", ");
+    formTitle.textContent = "Edit this book";
+    submitLabel.textContent = "Save changes";
+    cancelEditButton.hidden = false;
+    formMessage.textContent = "Update the details, then save your changes.";
+    form.scrollIntoView({ behavior: "smooth", block: "center" });
+    titleInput.focus({ preventScroll: true });
+  }
+
+  function clearEditor() {
+    editingId = null;
+    form.reset();
+    finishedInput.value = new Date().toISOString().slice(0, 10);
+    formTitle.textContent = "Add a finished book";
+    submitLabel.textContent = "Add to my reading list";
+    cancelEditButton.hidden = true;
+  }
+
+  function refresh() {
+    const years = [...new Set([currentYear, ...books.map((book) => Number(book.finished.slice(0, 4)))])].sort((a, b) => b - a);
+    if (!years.includes(selectedYear)) selectedYear = years[0];
+    yearSelect.replaceChildren(...years.map((year) => {
+      const option = document.createElement("option");
+      option.value = String(year); option.textContent = String(year); option.selected = year === selectedYear;
+      return option;
+    }));
+    const yearBooks = books.filter((book) => Number(book.finished.slice(0, 4)) === selectedYear).sort((a, b) => b.finished.localeCompare(a.finished));
+    renderSummary(yearBooks);
+    renderBookList(yearBooks);
+    document.querySelector("#list-count").textContent = `${books.length} ${books.length === 1 ? "book" : "books"}`;
+  }
+
+  function renderSummary(yearBooks) {
+    document.querySelector("#cover-year").textContent = String(selectedYear);
+    document.querySelector("#book-total").textContent = String(yearBooks.length);
+    document.querySelector("#cover-title").textContent = yearBooks.length ? "A shelf full of somewhere." : "Every story starts somewhere.";
+    document.querySelector("#cover-caption").textContent = yearBooks.length
+      ? `You finished ${yearBooks.length} ${yearBooks.length === 1 ? "book" : "books"} this year. Here’s where they took you.`
+      : "Add your first finished book to begin your recap.";
+
+    const genres = tally(yearBooks.flatMap((book) => book.genres || []));
+    const settings = tally(yearBooks.flatMap((book) => book.settings || []));
+    const topGenre = genres[0]; const topSetting = settings[0];
+    document.querySelector("#top-genre").textContent = topGenre?.label || "Your next favorite";
+    document.querySelector("#genre-support").textContent = topGenre ? `${topGenre.count} ${topGenre.count === 1 ? "book" : "books"} tagged ${topGenre.label}.` : "Add genres to your books to see what you loved most.";
+    document.querySelector("#genre-count").textContent = topGenre ? String(topGenre.count) : "—";
+    document.querySelector("#top-setting").textContent = topSetting?.label || "Somewhere wonderful";
+    document.querySelector("#setting-support").textContent = topSetting ? `${topSetting.count} ${topSetting.count === 1 ? "story" : "stories"} brought you here.` : "Add a setting to a book to start your story map.";
+    document.querySelector("#setting-count").textContent = topSetting ? String(topSetting.count) : "—";
+  }
+
+  function tally(values) {
+    const counts = new Map();
+    values.forEach((value) => {
+      const label = String(value).trim(); if (!label) return;
+      const key = label.toLocaleLowerCase();
+      if (counts.has(key)) counts.get(key).count += 1;
+      else counts.set(key, { label, count: 1 });
+    });
+    return [...counts.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  }
+
+  function renderBookList(yearBooks) {
+    bookList.replaceChildren();
+    emptyState.hidden = yearBooks.length > 0;
+    yearBooks.forEach((book) => {
+      const item = document.createElement("li"); item.className = "book-row";
+      const spine = document.createElement("span"); spine.className = "book-spine"; spine.setAttribute("aria-hidden", "true"); spine.textContent = book.title.trim().charAt(0).toLocaleUpperCase() || "B";
+      const info = document.createElement("div"); info.className = "book-info";
+      const title = document.createElement("strong"); title.textContent = book.title;
+      const detail = document.createElement("span"); detail.textContent = [book.author, ...(book.genres || [])].filter(Boolean).join(" · ") || "Finished book";
+      info.append(title, detail);
+      const date = document.createElement("span"); date.className = "book-meta"; date.textContent = formatDate(book.finished);
+      const actions = document.createElement("div"); actions.className = "book-actions";
+      const edit = document.createElement("button"); edit.className = "icon-button"; edit.type = "button"; edit.dataset.edit = book.id;
+      edit.setAttribute("aria-label", `Edit ${book.title}`); edit.title = "Edit book"; edit.textContent = "✎";
+      const remove = document.createElement("button"); remove.className = "delete-book"; remove.type = "button"; remove.dataset.delete = book.id;
+      remove.setAttribute("aria-label", `Remove ${book.title}`); remove.title = "Remove book"; remove.textContent = "×";
+      actions.append(edit, remove);
+      item.append(spine, info, date, actions); bookList.append(item);
+    });
+  }
+
+  function formatDate(value) {
+    const [year, month, day] = value.split("-").map(Number);
+    return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(new Date(year, month - 1, day));
+  }
+
+  async function withExportState(task) {
+    downloadCardsButton.disabled = true;
+    shareCardsButton.disabled = true;
+    exportMessage.textContent = "Preparing your cards…";
+    try { await task(); }
+    catch (error) { exportMessage.textContent = error.message || "Could not create the recap images."; }
+    finally { downloadCardsButton.disabled = false; shareCardsButton.disabled = false; }
+  }
+
+  async function makeCardFiles() {
+    if (document.fonts?.ready) await document.fonts.ready;
+    const yearBooks = books.filter((book) => Number(book.finished.slice(0, 4)) === selectedYear);
+    const genres = tally(yearBooks.flatMap((book) => book.genres || []));
+    const settings = tally(yearBooks.flatMap((book) => book.settings || []));
+    const specs = [
+      { key: "overview", title: "MY READING YEAR", color: "#244737", text: "#f7f3e9", accent: "#d9e784" },
+      { key: "genres", title: "THE GENRE MOOD", color: "#d9e784", text: "#24271f", accent: "#526040", rows: genres },
+      { key: "settings", title: "PLACES IN STORIES", color: "#d6c4e8", text: "#24271f", accent: "#625876", rows: settings },
+    ];
+    return Promise.all(specs.map(async (spec) => {
+      const canvas = drawCard(spec, yearBooks);
+      const blob = await new Promise((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Your browser couldn’t render a PNG.")), "image/png"));
+      return new File([blob], `books-wrapped-${selectedYear}-${spec.key}.png`, { type: "image/png" });
+    }));
+  }
+
+  function drawCard(spec, yearBooks) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1080; canvas.height = 1350;
+    const ctx = canvas.getContext("2d");
+    const { width: w, height: h } = canvas;
+    ctx.fillStyle = spec.color; ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = .11; ctx.fillStyle = spec.accent;
+    ctx.beginPath(); ctx.arc(920, 210, 270, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(60, 1120, 190, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.fillStyle = spec.text; ctx.font = "700 25px Arial"; ctx.fillText("BOOKS WRAPPED", 82, 100);
+    ctx.textAlign = "right"; ctx.fillText(String(selectedYear), 998, 100); ctx.textAlign = "left";
+    ctx.fillStyle = spec.accent; ctx.font = "700 21px Arial"; ctx.fillText(spec.title, 82, 236);
+    ctx.fillStyle = spec.text;
+    if (spec.key === "overview") {
+      ctx.font = "600 290px Georgia"; ctx.fillText(String(yearBooks.length), 68, 565);
+      ctx.font = "600 62px Georgia"; ctx.fillText(yearBooks.length === 1 ? "book finished" : "books finished", 86, 665);
+      ctx.globalAlpha = .84; ctx.font = "32px Arial"; ctx.fillText("A year between the covers.", 88, 727); ctx.globalAlpha = 1;
+      ctx.fillStyle = spec.accent; ctx.font = "700 20px Arial"; ctx.fillText("ON YOUR SHELF", 88, 850);
+      yearBooks.slice(0, 4).forEach((book, index) => {
+        const y = 910 + index * 78;
+        ctx.fillStyle = spec.accent; ctx.beginPath(); ctx.arc(98, y - 9, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = spec.text; ctx.font = "32px Georgia"; ctx.fillText(clipText(ctx, book.title, 830), 128, y);
+      });
+    } else {
+      const top = spec.rows[0];
+      ctx.font = "600 88px Georgia";
+      const headline = top?.label || (spec.key === "genres" ? "A story to come" : "Somewhere wonderful");
+      drawWrapped(ctx, headline, 84, 435, 890, 104, 2);
+      ctx.globalAlpha = .84; ctx.font = "30px Arial";
+      ctx.fillText(top ? `${top.count} ${top.count === 1 ? (spec.key === "genres" ? "book" : "story") : (spec.key === "genres" ? "books" : "stories")}` : "Add details to your reading list", 88, 580);
+      ctx.globalAlpha = 1;
+      const rows = spec.rows.slice(0, 4);
+      rows.forEach((row, index) => {
+        const y = 790 + index * 95;
+        ctx.globalAlpha = .2; ctx.fillStyle = spec.text; roundRect(ctx, 82, y - 57, 916, 72, 18); ctx.fill(); ctx.globalAlpha = 1;
+        ctx.fillStyle = spec.text; ctx.font = "30px Arial"; ctx.fillText(clipText(ctx, row.label, 690), 112, y - 8);
+        ctx.textAlign = "right"; ctx.font = "700 27px Arial"; ctx.fillText(String(row.count), 964, y - 8); ctx.textAlign = "left";
+      });
+      if (!rows.length) {
+        ctx.globalAlpha = .2; ctx.fillStyle = spec.text; roundRect(ctx, 82, 705, 916, 120, 18); ctx.fill(); ctx.globalAlpha = 1;
+        ctx.fillStyle = spec.text; ctx.font = "28px Arial"; ctx.fillText("Your next favorite is waiting.", 112, 777);
+      }
+    }
+    ctx.globalAlpha = .65; ctx.fillStyle = spec.text; ctx.font = "700 18px Arial"; ctx.fillText("YOUR READING STORY", 84, 1260); ctx.globalAlpha = 1;
+    ctx.fillStyle = spec.accent; ctx.font = "32px Arial"; ctx.fillText("✳", 965, 1264);
+    return canvas;
+  }
+
+  function drawWrapped(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
+    const words = String(text).split(/\s+/); let line = ""; let lines = [];
+    for (const word of words) {
+      const next = line ? `${line} ${word}` : word;
+      if (ctx.measureText(next).width > maxWidth && line) { lines.push(line); line = word; }
+      else line = next;
+    }
+    if (line) lines.push(line);
+    if (lines.length > maxLines) lines = lines.slice(0, maxLines);
+    lines.forEach((value, index) => ctx.fillText(clipText(ctx, value, maxWidth), x, y + index * lineHeight));
+  }
+
+  function clipText(ctx, text, maxWidth) {
+    let value = String(text);
+    while (value.length && ctx.measureText(value).width > maxWidth) value = `${value.slice(0, -2).trimEnd()}…`;
+    return value;
+  }
+
+  function roundRect(ctx, x, y, width, height, radius) {
+    ctx.beginPath(); ctx.roundRect(x, y, width, height, radius);
+  }
+
+  function downloadFiles(files) {
+    files.forEach((file, index) => {
+      window.setTimeout(() => {
+        const url = URL.createObjectURL(file);
+        const link = document.createElement("a"); link.href = url; link.download = file.name;
+        document.body.append(link); link.click(); link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }, index * 250);
+    });
+  }
+})();
