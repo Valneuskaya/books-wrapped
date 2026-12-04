@@ -23,13 +23,27 @@
     <section class="library-section" aria-labelledby="library-heading">
       <div class="section-heading library-heading"><div><div class="eyebrow">Keep your stories together</div><h2 id="library-heading">Your reading list</h2></div><span id="list-count" class="list-count">0 books</span></div>
       <div class="library-layout">
-        <form id="book-form" class="entry-panel"><div class="form-heading"><span class="form-icon">＋</span><div><h3 id="form-title">Add a finished book</h3><p>A few details make your recap more personal.</p></div></div>
-          <label class="field-label" for="title">Book title <span>required</span></label><input id="title" name="title" maxlength="120" placeholder="The book you just finished" required>
-          <div class="form-row"><div><label class="field-label" for="author">Author</label><input id="author" name="author" maxlength="100" placeholder="Author name"></div><div><label class="field-label" for="finished">Finished on <span>required</span></label><input id="finished" name="finished" type="date" required></div></div>
-          <label class="field-label" for="genres">Genres <span>separate with commas</span></label><input id="genres" name="genres" maxlength="160" placeholder="Fantasy, mystery, literary fiction">
-          <label class="field-label" for="settings">Where does the story happen? <span>optional</span></label><input id="settings" name="settings" maxlength="160" placeholder="Japan, a small coastal town…">
-          <div class="form-actions"><button class="primary-button" type="submit"><span id="submit-label">Add to my reading list</span><span>↗</span></button><button id="cancel-edit" class="cancel-button" type="button" hidden>Cancel edit</button></div><p id="form-message" class="form-message" role="status"></p><p class="privacy-note"><span>◌</span>Your list is saved in this browser on this device for now.</p>
-        </form>
+        <div class="entry-panel">
+          <form id="book-form"><div class="form-heading"><span class="form-icon">＋</span><div><h3 id="form-title">Add a finished book</h3><p>A few details make your recap more personal.</p></div></div>
+            <label class="field-label" for="title">Book title <span>required</span></label><input id="title" name="title" maxlength="120" placeholder="The book you just finished" required>
+            <div class="form-row"><div><label class="field-label" for="author">Author</label><input id="author" name="author" maxlength="100" placeholder="Author name"></div><div><label class="field-label" for="finished">Finished in <span>month and year</span></label><input id="finished" name="finished" type="month" required></div></div>
+            <label class="field-label" for="genres">Genres <span>separate with commas</span></label><input id="genres" name="genres" maxlength="160" placeholder="Fantasy, mystery, literary fiction">
+            <label class="field-label" for="settings">Where does the story happen? <span>optional</span></label><input id="settings" name="settings" maxlength="160" placeholder="Japan, a small coastal town…">
+            <div class="form-actions"><button class="primary-button" type="submit"><span id="submit-label">Add to my reading list</span><span>↗</span></button><button id="cancel-edit" class="cancel-button" type="button" hidden>Cancel edit</button></div><p id="form-message" class="form-message" role="status"></p>
+          </form>
+          <details class="bulk-panel">
+            <summary><span class="bulk-summary-icon">＋</span><span><strong>Add several books</strong><small>Paste one author and title per line</small></span></summary>
+            <div class="bulk-content">
+              <label class="field-label" for="bulk-month">Finished in <span>applies to every book</span></label>
+              <input id="bulk-month" type="month" required>
+              <label class="field-label" for="bulk-books">Books <span>Author - Title, one per line</span></label>
+              <textarea id="bulk-books" rows="5" placeholder="Ursula K. Le Guin - The Dispossessed&#10;Kazuo Ishiguro - Klara and the Sun"></textarea>
+              <button id="bulk-add" class="primary-button bulk-button" type="button"><span>Add all books</span><span>↗</span></button>
+              <p id="bulk-message" class="form-message" role="status"></p>
+            </div>
+          </details>
+          <p class="privacy-note"><span>◌</span>Your list is saved in this browser on this device for now.</p>
+        </div>
         <div class="book-list-panel"><div id="empty-state" class="empty-state"><div class="empty-icon">✳</div><h3>Your next story goes here.</h3><p>Add a finished book and your reading recap will start to take shape.</p></div><ul id="book-list" class="book-list" aria-label="Books in your reading list"></ul></div>
       </div>
     </section>

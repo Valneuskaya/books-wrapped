@@ -5,6 +5,10 @@
   const titleInput = document.querySelector("#title");
   const authorInput = document.querySelector("#author");
   const finishedInput = document.querySelector("#finished");
+  const bulkMonthInput = document.querySelector("#bulk-month");
+  const bulkBooksInput = document.querySelector("#bulk-books");
+  const bulkAddButton = document.querySelector("#bulk-add");
+  const bulkMessage = document.querySelector("#bulk-message");
   const genresInput = document.querySelector("#genres");
   const settingsInput = document.querySelector("#settings");
   const yearSelect = document.querySelector("#year-select");
@@ -29,7 +33,8 @@
     window.Telegram.WebApp.expand();
   }
 
-  finishedInput.value = new Date().toISOString().slice(0, 10);
+  finishedInput.value = thisMonth();
+  bulkMonthInput.value = thisMonth();
   if (cloudMode) {
     setAppBusy(true);
     formMessage.textContent = "Loading your reading list…";
@@ -43,8 +48,12 @@
     const title = titleInput.value.trim();
     const finished = finishedInput.value;
     if (!title || !finished) return;
+    const existingBook = editingId ? books.find((book) => book.id === editingId) : null;
+    const storedFinished = existingBook && existingBook.finished.slice(0, 7) === finished && /^\d{4}-\d{2}-\d{2}$/.test(existingBook.finished)
+      ? existingBook.finished
+      : finished;
     const nextBook = {
-      id: editingId || makeId(), title, author: authorInput.value.trim(), finished,
+      id: editingId || makeId(), title, author: authorInput.value.trim(), finished: storedFinished,
       genres: splitTags(genresInput.value), settings: splitTags(settingsInput.value),
     };
     const previousBooks = books.slice();
@@ -63,6 +72,54 @@
     formMessage.textContent = wasEditing ? "Book updated." : "Added to your reading list.";
     refresh();
     titleInput.focus();
+  });
+
+  bulkAddButton.addEventListener("click", async () => {
+    const month = bulkMonthInput.value;
+    const rows = bulkBooksInput.value.split(/\r?\n/).map((value, index) => ({ value: value.trim(), line: index + 1 })).filter((row) => row.value);
+    if (!/^\d{4}-\d{2}$/.test(month)) {
+      bulkMessage.textContent = "Choose the month and year these books were finished.";
+      return;
+    }
+    if (!rows.length) {
+      bulkMessage.textContent = "Paste at least one book, one per line.";
+      return;
+    }
+
+    const parsed = [];
+    const errors = [];
+    rows.forEach(({ value, line }) => {
+      const match = value.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+      if (!match || !match[1].trim() || !match[2].trim()) {
+        errors.push(`Line ${line}: use Author - Title.`);
+        return;
+      }
+      parsed.push({
+        id: makeId(), author: match[1].trim().slice(0, 100), title: match[2].trim().slice(0, 120),
+        finished: month, genres: [], settings: [],
+      });
+    });
+    if (errors.length) {
+      bulkMessage.textContent = errors.slice(0, 4).join(" ") + (errors.length > 4 ? ` And ${errors.length - 4} more.` : "");
+      return;
+    }
+
+    const previousBooks = books.slice();
+    books.push(...parsed);
+    selectedYear = Number(month.slice(0, 4));
+    bulkAddButton.disabled = true;
+    try {
+      await saveBooks();
+      bulkBooksInput.value = "";
+      bulkMessage.textContent = `Added ${parsed.length} ${parsed.length === 1 ? "book" : "books"} for ${formatMonth(month)}.`;
+      refresh();
+    } catch (error) {
+      books = previousBooks;
+      refresh();
+      bulkMessage.textContent = error.message || "Could not save these books.";
+    } finally {
+      bulkAddButton.disabled = false;
+    }
   });
 
   yearSelect.addEventListener("change", () => { selectedYear = Number(yearSelect.value); refresh(); });
@@ -115,7 +172,7 @@
   function loadBooks() {
     try {
       const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-      return Array.isArray(data) ? data.filter((book) => book && typeof book.id === "string" && typeof book.title === "string" && /^\d{4}-\d{2}-\d{2}$/.test(book.finished)) : [];
+      return Array.isArray(data) ? data.filter((book) => book && typeof book.id === "string" && typeof book.title === "string" && /^(\d{4}-\d{2}|\d{4}-\d{2}-\d{2})$/.test(book.finished)) : [];
     } catch { return []; }
   }
 
@@ -155,6 +212,9 @@
 
   function setAppBusy(busy) {
     [...form.elements].forEach((element) => { element.disabled = busy; });
+    bulkMonthInput.disabled = busy;
+    bulkBooksInput.disabled = busy;
+    bulkAddButton.disabled = busy;
     yearSelect.disabled = busy;
     downloadCardsButton.disabled = busy;
     shareCardsButton.disabled = busy;
@@ -167,7 +227,7 @@
     editingId = book.id;
     titleInput.value = book.title;
     authorInput.value = book.author || "";
-    finishedInput.value = book.finished;
+    finishedInput.value = book.finished.slice(0, 7);
     genresInput.value = (book.genres || []).join(", ");
     settingsInput.value = (book.settings || []).join(", ");
     formTitle.textContent = "Edit this book";
@@ -181,7 +241,7 @@
   function clearEditor() {
     editingId = null;
     form.reset();
-    finishedInput.value = new Date().toISOString().slice(0, 10);
+    finishedInput.value = thisMonth();
     formTitle.textContent = "Add a finished book";
     submitLabel.textContent = "Add to my reading list";
     cancelEditButton.hidden = true;
@@ -253,8 +313,17 @@
   }
 
   function formatDate(value) {
-    const [year, month, day] = value.split("-").map(Number);
-    return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(new Date(year, month - 1, day));
+    return formatMonth(value.slice(0, 7));
+  }
+
+  function formatMonth(value) {
+    const [year, month] = value.split("-").map(Number);
+    return new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric" }).format(new Date(year, month - 1, 1));
+  }
+
+  function thisMonth() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   }
 
   async function withExportState(task) {

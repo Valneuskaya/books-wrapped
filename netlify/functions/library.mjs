@@ -82,7 +82,7 @@ function sanitizeBooks(value) {
     const title = cleanString(book.title, 120);
     const author = cleanString(book.author, 100);
     const finished = cleanString(book.finished, 10);
-    if (!id || !title || !/^\d{4}-\d{2}-\d{2}$/.test(finished) || !validDate(finished)) return null;
+    if (!id || !title || !/^(\d{4}-\d{2}|\d{4}-\d{2}-\d{2})$/.test(finished) || !validDate(finished)) return null;
     const genres = cleanTags(book.genres);
     const settings = cleanTags(book.settings);
     if (!genres || !settings) return null;
@@ -103,6 +103,8 @@ function cleanTags(value) {
 }
 
 function validDate(value) {
+  const month = /^(\d{4})-(\d{2})$/.exec(value);
+  if (month) return Number(month[2]) >= 1 && Number(month[2]) <= 12;
   const date = new Date(`${value}T00:00:00.000Z`);
   return Number.isFinite(date.valueOf()) && date.toISOString().slice(0, 10) === value;
 }
