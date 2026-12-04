@@ -1,6 +1,7 @@
 (() => {
   const STORAGE_KEY = "books-wrapped-library-v1";
   const currentYear = new Date().getFullYear();
+  const countryAliases = makeCountryAliases();
   const form = document.querySelector("#book-form");
   const titleInput = document.querySelector("#title");
   const authorInput = document.querySelector("#author");
@@ -25,6 +26,7 @@
   const telegramInitData = window.Telegram?.WebApp?.initData || "";
   const cloudMode = Boolean(telegramInitData);
   let books = cloudMode ? [] : loadBooks();
+  const repairedLocalSettings = !cloudMode && repairCountryMetadata(books);
   let selectedYear = currentYear;
   let editingId = null;
   let cloudReady = !cloudMode;
@@ -42,6 +44,7 @@
     formMessage.textContent = "Loading your reading list…";
     loadCloudBooks();
   } else {
+    if (repairedLocalSettings) saveBooks().catch(() => {});
     refresh();
   }
 
@@ -213,8 +216,13 @@
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Could not load your reading list.");
       books = Array.isArray(result.books) ? result.books : [];
+      const repairedSettings = repairCountryMetadata(books);
       cloudReady = true;
       formMessage.textContent = "Your list is saved to your Telegram account.";
+      if (repairedSettings) {
+        try { await saveBooks(); }
+        catch { formMessage.textContent = "Your country tags were corrected, but haven’t synced yet. Try making a change while online."; }
+      }
     } catch (error) {
       formMessage.textContent = error.message || "Could not load your reading list. Reopen the app and try again.";
     } finally {
@@ -260,7 +268,76 @@
     const cleanAuthor = author.replace(/[\s:—–-]+$/, "").trim();
     const cleanTitle = title.trim();
     if (!cleanAuthor || !cleanTitle) return null;
-    return { author: cleanAuthor, title: cleanTitle, genre: details[0] || "", setting: details[1] || "" };
+    let genre = "";
+    let setting = "";
+    const labeled = details.map((detail) => detail.match(/^(genre|жанр|place|setting|место(?: действия)?|страна)\s*:\s*(.+)$/i));
+    if (labeled.some(Boolean)) {
+      details.forEach((detail, index) => {
+        const match = labeled[index];
+        if (!match) {
+          if (isCountryName(detail)) setting = detail;
+          else if (!genre) genre = detail;
+          else if (!setting) setting = detail;
+          return;
+        }
+        const type = match[1].toLocaleLowerCase();
+        if (type === "genre" || type === "жанр") genre = match[2].trim();
+        else setting = match[2].trim();
+      });
+    } else if (details.length === 1 && isCountryName(details[0])) {
+      setting = details[0];
+    } else {
+      genre = details[0] || "";
+      setting = details[1] || "";
+    }
+    return { author: cleanAuthor, title: cleanTitle, genre, setting };
+  }
+
+  function makeCountryAliases() {
+    const codes = "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW".split(" ");
+    const aliases = new Map();
+    for (const locale of ["en", "ru"]) {
+      try {
+        const names = new Intl.DisplayNames([locale], { type: "region" });
+        codes.forEach((code) => {
+          const name = names.of(code);
+          if (name && name !== code) aliases.set(normalizeSetting(name), code);
+        });
+      } catch { /* Keep explicit aliases available in older browsers. */ }
+    }
+    [
+      ["Japan", "JP"], ["Япония", "JP"], ["Norway", "NO"], ["Норвегия", "NO"],
+      ["USA", "US"], ["U.S.A.", "US"], ["US", "US"], ["США", "US"],
+      ["UK", "GB"], ["U.K.", "GB"], ["Great Britain", "GB"], ["Великобритания", "GB"],
+      ["Russia", "RU"], ["Россия", "RU"], ["Российская Федерация", "RU"],
+      ["South Korea", "KR"], ["Южная Корея", "KR"], ["North Korea", "KP"], ["Северная Корея", "KP"],
+    ].forEach(([name, code]) => aliases.set(normalizeSetting(name), code));
+    return aliases;
+  }
+
+  function normalizeSetting(value) {
+    return String(value).normalize("NFKC").trim().toLocaleLowerCase().replace(/ё/g, "е");
+  }
+
+  function isCountryName(value) {
+    return countryAliases.has(normalizeSetting(value));
+  }
+
+  function settingKey(label) {
+    return countryAliases.get(normalizeSetting(label)) || normalizeSetting(label);
+  }
+
+  function repairCountryMetadata(entries) {
+    let changed = false;
+    entries.forEach((book) => {
+      if ((book.settings || []).length || !(book.genres || []).length) return;
+      const places = book.genres.filter(isCountryName);
+      if (!places.length) return;
+      book.genres = book.genres.filter((genre) => !isCountryName(genre));
+      book.settings = places;
+      changed = true;
+    });
+    return changed;
   }
 
   function beginEdit(book) {
@@ -310,7 +387,7 @@
       : "Add your first finished book to begin your recap.";
 
     const genres = tally(yearBooks.flatMap((book) => book.genres || []));
-    const settings = tally(yearBooks.flatMap((book) => book.settings || []));
+    const settings = tally(yearBooks.flatMap((book) => book.settings || []), settingKey);
     const topGenre = genres[0]; const topSetting = settings[0];
     document.querySelector("#top-genre").textContent = topGenre?.label || "Your next favorite";
     document.querySelector("#genre-support").textContent = topGenre ? `${topGenre.count} ${topGenre.count === 1 ? "book" : "books"} tagged ${topGenre.label}.` : "Add genres to your books to see what you loved most.";
@@ -320,11 +397,11 @@
     document.querySelector("#setting-count").textContent = topSetting ? String(topSetting.count) : "—";
   }
 
-  function tally(values) {
+  function tally(values, keyFor = (label) => label.toLocaleLowerCase()) {
     const counts = new Map();
     values.forEach((value) => {
       const label = String(value).trim(); if (!label) return;
-      const key = label.toLocaleLowerCase();
+      const key = keyFor(label);
       if (counts.has(key)) counts.get(key).count += 1;
       else counts.set(key, { label, count: 1 });
     });
@@ -379,7 +456,7 @@
     if (document.fonts?.ready) await document.fonts.ready;
     const yearBooks = books.filter((book) => Number(book.finished.slice(0, 4)) === selectedYear);
     const genres = tally(yearBooks.flatMap((book) => book.genres || []));
-    const settings = tally(yearBooks.flatMap((book) => book.settings || []));
+    const settings = tally(yearBooks.flatMap((book) => book.settings || []), settingKey);
     const specs = [
       { key: "overview", title: "MY READING YEAR", color: "#244737", text: "#f7f3e9", accent: "#d9e784" },
       { key: "genres", title: "THE GENRE MOOD", color: "#d9e784", text: "#24271f", accent: "#526040", rows: genres },

@@ -7,6 +7,7 @@ A first static prototype for a personal reading recap, designed to open in a bro
 
 - Add a finished book with its finish month and year, genres, and story setting.
 - Add several finished books at once by pasting a list with numbering, quoted titles, optional genres and story settings, and parenthetical notes; choose their shared finish month.
+- Keep book titles, author names, and genre or setting labels in their original language; country names in English and Russian are recognized as the same setting for recap counts.
 - Choose a year and see the total, most-read genre, and most-visited story setting.
 - Edit or remove books from the list.
 - Create three shareable PNG recap cards; download them in a browser or send them to the bot chat from Telegram.
