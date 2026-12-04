@@ -22,7 +22,7 @@ export default async function telegramCard(request) {
   if (!file || typeof file.arrayBuffer !== "function" || file.type !== "image/png") {
     return json({ error: "Choose a PNG recap card to send." }, 400);
   }
-  if (!/^books-wrapped-\d{4}-(overview|genres|settings)\.png$/.test(file.name || "")) {
+  if (!/^books-wrapped-\d{4}-(overview(?:-\d+)?|genres|settings)\.png$/.test(file.name || "")) {
     return json({ error: "This file is not a Books Wrapped card." }, 400);
   }
   if (!file.size || file.size > MAX_CARD_BYTES) return json({ error: "The PNG card is too large to send." }, 413);

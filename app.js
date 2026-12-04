@@ -457,8 +457,17 @@
     const yearBooks = books.filter((book) => Number(book.finished.slice(0, 4)) === selectedYear);
     const genres = tally(yearBooks.flatMap((book) => book.genres || []));
     const settings = tally(yearBooks.flatMap((book) => book.settings || []), settingKey);
+    const overviewPages = [];
+    for (let index = 0; index < yearBooks.length; index += 8) overviewPages.push(yearBooks.slice(index, index + 8));
+    if (!overviewPages.length) overviewPages.push([]);
+    const overviewSpecs = overviewPages.map((pageBooks, pageIndex) => ({
+      key: overviewPages.length === 1 ? "overview" : `overview-${pageIndex + 1}`,
+      title: pageIndex === 0 ? "MY READING YEAR" : "MY READING YEAR · CONTINUED",
+      color: "#244737", text: "#f7f3e9", accent: "#d9e784",
+      pageBooks, pageIndex, pageCount: overviewPages.length,
+    }));
     const specs = [
-      { key: "overview", title: "MY READING YEAR", color: "#244737", text: "#f7f3e9", accent: "#d9e784" },
+      ...overviewSpecs,
       { key: "genres", title: "THE GENRE MOOD", color: "#d9e784", text: "#24271f", accent: "#526040", rows: genres },
       { key: "settings", title: "PLACES IN STORIES", color: "#d6c4e8", text: "#24271f", accent: "#625876", rows: settings },
     ];
@@ -504,16 +513,8 @@
     ctx.textAlign = "right"; ctx.fillText(String(selectedYear), 998, 100); ctx.textAlign = "left";
     ctx.fillStyle = spec.accent; ctx.font = "700 21px Arial"; ctx.fillText(spec.title, 82, 236);
     ctx.fillStyle = spec.text;
-    if (spec.key === "overview") {
-      ctx.font = "600 290px Georgia"; ctx.fillText(String(yearBooks.length), 68, 565);
-      ctx.font = "600 62px Georgia"; ctx.fillText(yearBooks.length === 1 ? "book finished" : "books finished", 86, 665);
-      ctx.globalAlpha = .84; ctx.font = "32px Arial"; ctx.fillText("A year between the covers.", 88, 727); ctx.globalAlpha = 1;
-      ctx.fillStyle = spec.accent; ctx.font = "700 20px Arial"; ctx.fillText("ON YOUR SHELF", 88, 850);
-      yearBooks.slice(0, 4).forEach((book, index) => {
-        const y = 910 + index * 78;
-        ctx.fillStyle = spec.accent; ctx.beginPath(); ctx.arc(98, y - 9, 7, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = spec.text; ctx.font = "32px Georgia"; ctx.fillText(clipText(ctx, book.title, 830), 128, y);
-      });
+    if (spec.key.startsWith("overview")) {
+      drawOverviewCard(ctx, spec, yearBooks);
     } else {
       const top = spec.rows[0];
       ctx.font = "600 88px Georgia";
@@ -539,16 +540,60 @@
     return canvas;
   }
 
+  function drawOverviewCard(ctx, spec, yearBooks) {
+    ctx.fillStyle = spec.text;
+    if (spec.pageIndex === 0) {
+      ctx.font = "600 290px Georgia"; ctx.fillText(String(yearBooks.length), 68, 565);
+      ctx.font = "600 62px Georgia"; ctx.fillText(yearBooks.length === 1 ? "book finished" : "books finished", 86, 665);
+      ctx.globalAlpha = .84; ctx.font = "32px Arial"; ctx.fillText("A year between the covers.", 88, 727); ctx.globalAlpha = 1;
+      ctx.fillStyle = spec.accent; ctx.font = "700 20px Arial";
+      ctx.fillText(spec.pageCount > 1 ? `ON YOUR SHELF · PAGE 1 OF ${spec.pageCount}` : "ON YOUR SHELF", 88, 850);
+    } else {
+      ctx.font = "600 62px Georgia";
+      ctx.fillText(`${yearBooks.length} ${yearBooks.length === 1 ? "book" : "books"} finished`, 84, 430);
+      ctx.globalAlpha = .84; ctx.font = "32px Arial";
+      ctx.fillText("A year between the covers.", 88, 500); ctx.globalAlpha = 1;
+      ctx.fillStyle = spec.accent; ctx.font = "700 20px Arial";
+      ctx.fillText(`ON YOUR SHELF · PAGE ${spec.pageIndex + 1} OF ${spec.pageCount}`, 88, 590);
+    }
+
+    const titles = spec.pageBooks;
+    if (!titles.length) return;
+    const listTop = spec.pageIndex === 0 ? 875 : 630;
+    const listBottom = 1235;
+    const rowHeight = (listBottom - listTop) / titles.length;
+    const fontSize = Math.max(17, Math.min(34, Math.round(rowHeight * .46)));
+    titles.forEach((book, index) => {
+      const centerY = listTop + rowHeight * (index + .5);
+      ctx.fillStyle = spec.accent;
+      ctx.beginPath(); ctx.arc(98, centerY - 7, 7, 0, Math.PI * 2); ctx.fill();
+      let titleSize = fontSize;
+      ctx.font = `${titleSize}px Georgia`;
+      let lines = wrapLines(ctx, book.title, 830);
+      while (lines.length * titleSize > rowHeight - 4 && titleSize > 12) {
+        titleSize -= 1;
+        ctx.font = `${titleSize}px Georgia`;
+        lines = wrapLines(ctx, book.title, 830);
+      }
+      ctx.fillStyle = spec.text;
+      drawWrapped(ctx, book.title, 128, centerY - titleSize * .55, 830, titleSize, lines.length);
+    });
+  }
+
   function drawWrapped(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
-    const words = String(text).split(/\s+/); let line = ""; let lines = [];
+    wrapLines(ctx, text, maxWidth).slice(0, maxLines)
+      .forEach((value, index) => ctx.fillText(clipText(ctx, value, maxWidth), x, y + index * lineHeight));
+  }
+
+  function wrapLines(ctx, text, maxWidth) {
+    const words = String(text).split(/\s+/); let line = ""; const lines = [];
     for (const word of words) {
       const next = line ? `${line} ${word}` : word;
       if (ctx.measureText(next).width > maxWidth && line) { lines.push(line); line = word; }
       else line = next;
     }
     if (line) lines.push(line);
-    if (lines.length > maxLines) lines = lines.slice(0, maxLines);
-    lines.forEach((value, index) => ctx.fillText(clipText(ctx, value, maxWidth), x, y + index * lineHeight));
+    return lines;
   }
 
   function clipText(ctx, text, maxWidth) {
