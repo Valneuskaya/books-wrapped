@@ -289,9 +289,10 @@
       .replace(/\s*\([^()]*\)\s*$/, "")
       .trim();
     if (!line) return null;
-    const quotedTitle = line.match(/^(.+?)\s*[«“\"‘'](.+?)[»”\"’']\s*(.*)$/);
+    const quotedTitle = line.match(/^(.+?)\s*(?:«([^»]+)»|“([^”]+)”|"([^"]+)"|‘([^’]+)’)(?:\s*(.*))?$/);
     if (quotedTitle) {
-      return makeParsedBook(quotedTitle[1], quotedTitle[2], quotedTitle[3]);
+      const title = quotedTitle[2] || quotedTitle[3] || quotedTitle[4] || quotedTitle[5];
+      return makeParsedBook(quotedTitle[1], title, quotedTitle[6] || "");
     }
 
     const separatedTitle = line.match(/^(.+?)\s+[-–—]\s+(.+)$/);
