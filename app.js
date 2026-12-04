@@ -579,7 +579,7 @@
     ctx.textAlign = "right"; ctx.fillText(String(selectedYear), 998, 100); ctx.textAlign = "left";
     ctx.fillStyle = spec.accent; ctx.font = "700 21px Arial"; ctx.fillText(spec.title, 82, 236);
     ctx.fillStyle = spec.text;
-    if (spec.key.startsWith("overview")) {
+    if (Array.isArray(spec.pageBooks)) {
       drawOverviewCard(ctx, spec, yearBooks);
     } else {
       const top = spec.rows[0];
