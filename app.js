@@ -20,6 +20,7 @@
   const cancelEditButton = document.querySelector("#cancel-edit");
   const exportMessage = document.querySelector("#export-message");
   const downloadCardsButton = document.querySelector("#download-cards");
+  const downloadLabel = document.querySelector("#download-label");
   const shareCardsButton = document.querySelector("#share-cards");
   const telegramInitData = window.Telegram?.WebApp?.initData || "";
   const cloudMode = Boolean(telegramInitData);
@@ -32,6 +33,7 @@
     window.Telegram.WebApp.ready();
     window.Telegram.WebApp.expand();
   }
+  if (cloudMode) downloadLabel.textContent = "Send cards to Telegram";
 
   finishedInput.value = thisMonth();
   bulkMonthInput.value = thisMonth();
@@ -128,8 +130,13 @@
   downloadCardsButton.addEventListener("click", async () => {
     await withExportState(async () => {
       const files = await makeCardFiles();
-      downloadFiles(files);
-      exportMessage.textContent = `Downloaded ${files.length} recap cards.`;
+      if (cloudMode) {
+        await sendCardsToTelegram(files);
+        exportMessage.textContent = "Your recap cards were sent to the bot chat. Open Telegram to save them.";
+      } else {
+        downloadFiles(files);
+        exportMessage.textContent = `Downloaded ${files.length} recap cards.`;
+      }
     });
   });
   shareCardsButton.addEventListener("click", async () => {
@@ -143,8 +150,13 @@
           if (error.name !== "AbortError") throw error;
         }
       } else {
-        downloadFiles(files);
-        exportMessage.textContent = "File sharing isn’t available here, so the cards were downloaded instead.";
+        if (cloudMode) {
+          await sendCardsToTelegram(files);
+          exportMessage.textContent = "Your recap cards were sent to the bot chat. Open Telegram to save them.";
+        } else {
+          downloadFiles(files);
+          exportMessage.textContent = "File sharing isn’t available here, so the cards were downloaded instead.";
+        }
       }
     });
   });
@@ -378,6 +390,28 @@
       const blob = await new Promise((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Your browser couldn’t render a PNG.")), "image/png"));
       return new File([blob], `books-wrapped-${selectedYear}-${spec.key}.png`, { type: "image/png" });
     }));
+  }
+
+  async function sendCardsToTelegram(files) {
+    let sent = 0;
+    for (const [index, file] of files.entries()) {
+      exportMessage.textContent = `Sending card ${index + 1} of ${files.length} to Telegram…`;
+      const data = new FormData();
+      data.append("document", file, file.name);
+      try {
+        const response = await fetch("/.netlify/functions/telegram-card", {
+          method: "POST",
+          headers: { Authorization: `tma ${telegramInitData}` },
+          body: data,
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "Could not send a card to Telegram.");
+        sent += 1;
+      } catch (error) {
+        if (sent) throw new Error(`Sent ${sent} of ${files.length} cards. ${error.message || "Please try again."}`);
+        throw error;
+      }
+    }
   }
 
   function drawCard(spec, yearBooks) {
