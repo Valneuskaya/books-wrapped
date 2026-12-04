@@ -20,6 +20,7 @@
   const submitLabel = document.querySelector("#submit-label");
   const cancelEditButton = document.querySelector("#cancel-edit");
   const exportMessage = document.querySelector("#export-message");
+  const overviewMode = document.querySelector("#overview-mode");
   const downloadCardsButton = document.querySelector("#download-cards");
   const downloadLabel = document.querySelector("#download-label");
   const shareCardsButton = document.querySelector("#share-cards");
@@ -492,17 +493,26 @@
 
   async function makeCardFiles() {
     if (document.fonts?.ready) await document.fonts.ready;
-    const yearBooks = books.filter((book) => Number(book.finished.slice(0, 4)) === selectedYear);
+    const yearBooks = books.filter((book) => Number(book.finished.slice(0, 4)) === selectedYear)
+      .sort((a, b) => b.finished.localeCompare(a.finished));
     const genres = tally(yearBooks.flatMap((book) => book.genres || []));
     const settings = tally(yearBooks.flatMap((book) => book.settings || []), settingKey);
-    const overviewPages = [];
-    for (let index = 0; index < yearBooks.length; index += 8) overviewPages.push(yearBooks.slice(index, index + 8));
-    if (!overviewPages.length) overviewPages.push([]);
-    const overviewSpecs = overviewPages.map((pageBooks, pageIndex) => ({
-      key: overviewPages.length === 1 ? "overview" : `overview-${pageIndex + 1}`,
-      title: pageIndex === 0 ? "MY READING YEAR" : "MY READING YEAR · CONTINUED",
+    const overviewGroups = [];
+    if (overviewMode.value === "month") {
+      const months = new Map();
+      yearBooks.forEach((book) => {
+        const month = book.finished.slice(0, 7);
+        if (!months.has(month)) months.set(month, []);
+        months.get(month).push(book);
+      });
+      overviewGroups.push(...[...months.entries()].map(([month, pageBooks]) => ({ month, pageBooks })));
+    } else overviewGroups.push({ month: null, pageBooks: yearBooks });
+    if (!overviewGroups.length) overviewGroups.push({ month: null, pageBooks: [] });
+    const overviewSpecs = overviewGroups.map(({ month, pageBooks }) => ({
+      key: month ? `month-${month.slice(5)}` : "overview",
+      title: month ? `${formatMonth(month).toUpperCase()} · MONTHLY READING` : "MY READING YEAR",
       color: "#244737", text: "#f7f3e9", accent: "#d9e784",
-      pageBooks, pageIndex, pageCount: overviewPages.length,
+      pageBooks, month,
     }));
     const specs = [
       ...overviewSpecs,
@@ -519,6 +529,7 @@
   async function sendCardsToTelegram(files) {
     let sent = 0;
     for (const [index, file] of files.entries()) {
+      if (index) await new Promise((resolve) => window.setTimeout(resolve, 1_000));
       exportMessage.textContent = `Sending card ${index + 1} of ${files.length} to Telegram…`;
       const data = new FormData();
       data.append("document", file, file.name);
@@ -580,27 +591,27 @@
 
   function drawOverviewCard(ctx, spec, yearBooks) {
     ctx.fillStyle = spec.text;
-    if (spec.pageIndex === 0) {
-      ctx.font = "600 290px Georgia"; ctx.fillText(String(yearBooks.length), 68, 565);
-      ctx.font = "600 62px Georgia"; ctx.fillText(yearBooks.length === 1 ? "book finished" : "books finished", 86, 665);
-      ctx.globalAlpha = .84; ctx.font = "32px Arial"; ctx.fillText("A year between the covers.", 88, 727); ctx.globalAlpha = 1;
+    if (spec.month) {
+      ctx.font = "600 290px Georgia"; ctx.fillText(String(spec.pageBooks.length), 68, 565);
+      ctx.font = "600 62px Georgia"; ctx.fillText(spec.pageBooks.length === 1 ? "book finished" : "books finished", 86, 665);
+      ctx.globalAlpha = .84; ctx.font = "32px Arial"; ctx.fillText(`Reading in ${formatMonth(spec.month)}.`, 88, 727); ctx.globalAlpha = 1;
       ctx.fillStyle = spec.accent; ctx.font = "700 20px Arial";
-      ctx.fillText(spec.pageCount > 1 ? `ON YOUR SHELF · PAGE 1 OF ${spec.pageCount}` : "ON YOUR SHELF", 88, 850);
+      ctx.fillText(`BOOKS FINISHED IN ${formatMonth(spec.month).toUpperCase()}`, 88, 850);
     } else {
       ctx.font = "600 62px Georgia";
       ctx.fillText(`${yearBooks.length} ${yearBooks.length === 1 ? "book" : "books"} finished`, 84, 430);
       ctx.globalAlpha = .84; ctx.font = "32px Arial";
       ctx.fillText("A year between the covers.", 88, 500); ctx.globalAlpha = 1;
       ctx.fillStyle = spec.accent; ctx.font = "700 20px Arial";
-      ctx.fillText(`ON YOUR SHELF · PAGE ${spec.pageIndex + 1} OF ${spec.pageCount}`, 88, 590);
+      ctx.fillText("ON YOUR SHELF", 88, 590);
     }
 
     const titles = spec.pageBooks;
     if (!titles.length) return;
-    const listTop = spec.pageIndex === 0 ? 875 : 630;
+    const listTop = 875;
     const listBottom = 1235;
     const rowHeight = (listBottom - listTop) / titles.length;
-    const fontSize = Math.max(17, Math.min(34, Math.round(rowHeight * .46)));
+    const fontSize = Math.max(6, Math.min(34, Math.round(rowHeight * .46)));
     titles.forEach((book, index) => {
       const centerY = listTop + rowHeight * (index + .5);
       ctx.fillStyle = spec.accent;
@@ -608,7 +619,7 @@
       let titleSize = fontSize;
       ctx.font = `${titleSize}px Georgia`;
       let lines = wrapLines(ctx, book.title, 830);
-      while (lines.length * titleSize > rowHeight - 4 && titleSize > 12) {
+      while (lines.length * titleSize > rowHeight - 4 && titleSize > 5) {
         titleSize -= 1;
         ctx.font = `${titleSize}px Georgia`;
         lines = wrapLines(ctx, book.title, 830);

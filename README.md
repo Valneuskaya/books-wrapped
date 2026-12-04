@@ -10,7 +10,7 @@ A first static prototype for a personal reading recap, designed to open in a bro
 - Keep book titles, author names, and genre or setting labels in their original language; country names in English and Russian are recognized as the same setting for recap counts.
 - Choose a year and see the total, most-read genre, and most-visited story setting.
 - Edit or remove books from the list.
-- Create shareable PNG recap cards; longer reading lists get additional overview pages so every title can appear. Download them in a browser or send them to the bot chat from Telegram.
+- Create shareable PNG recap cards with one yearly overview or an optional overview card for each month. Download them in a browser or send them to the bot chat from Telegram.
 - Save the list in the current browser on the current device.
 
 In a regular browser, the list is saved locally on that device. When opened as a Telegram Mini App, the page loads and saves the list through `netlify/functions/library.mjs`, keyed to the verified Telegram account. That function stores each list in Netlify Blobs in the EU Central (Frankfurt) region and checks Telegram's signed launch data before accessing it.
