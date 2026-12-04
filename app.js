@@ -27,7 +27,7 @@
   const telegramInitData = window.Telegram?.WebApp?.initData || "";
   const cloudMode = Boolean(telegramInitData);
   let books = cloudMode ? [] : loadBooks();
-  const repairedLocalSettings = !cloudMode && repairCountryMetadata(books);
+  const repairedLocalSettings = !cloudMode && repairBookMetadata(books);
   let selectedYear = currentYear;
   let editingId = null;
   let cloudReady = !cloudMode;
@@ -239,12 +239,12 @@
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Could not load your reading list.");
       books = Array.isArray(result.books) ? result.books : [];
-      const repairedSettings = repairCountryMetadata(books);
+      const repairedSettings = repairBookMetadata(books);
       cloudReady = true;
       formMessage.textContent = "Your list is saved to your Telegram account.";
       if (repairedSettings) {
         try { await saveBooks(); }
-        catch { formMessage.textContent = "Your country tags were corrected, but haven’t synced yet. Try making a change while online."; }
+        catch { formMessage.textContent = "Some older book tags were corrected, but haven’t synced yet. Try making a change while online."; }
       }
     } catch (error) {
       formMessage.textContent = error.message || "Could not load your reading list. Reopen the app and try again.";
@@ -297,14 +297,16 @@
 
     const separatedTitle = line.match(/^(.+?)\s+[-–—]\s+(.+)$/);
     if (separatedTitle) {
-      const parts = separatedTitle[2].split(/\s*[,;]\s*/);
+      const body = separatedTitle[2].replace(/\s*\([^()]*\)(?=\s*(?:[,;]|$))/g, "");
+      const parts = body.split(/\s*[,;]\s*/);
       return makeParsedBook(separatedTitle[1], parts[0], parts.slice(1).join(","));
     }
     return null;
   }
 
   function makeParsedBook(author, title, metadata) {
-    const details = metadata.replace(/^[,;\s]+/, "").split(/\s*[,;]\s*/).map((part) => part.trim()).filter(Boolean);
+    const cleanedMetadata = metadata.replace(/\s*\([^()]*\)/g, "");
+    const details = cleanedMetadata.replace(/^[,;\s]+|[,;\s]+$/g, "").split(/\s*[,;]\s*/).map((part) => part.trim()).filter(Boolean);
     const cleanAuthor = author.replace(/[\s:—–-]+$/, "").trim();
     const cleanTitle = title.trim();
     if (!cleanAuthor || !cleanTitle) return null;
@@ -367,14 +369,28 @@
     return countryAliases.get(normalizeSetting(label)) || normalizeSetting(label);
   }
 
-  function repairCountryMetadata(entries) {
+  function repairBookMetadata(entries) {
     let changed = false;
     entries.forEach((book) => {
-      if ((book.settings || []).length || !(book.genres || []).length) return;
-      const places = book.genres.filter(isCountryName);
-      if (!places.length) return;
-      book.genres = book.genres.filter((genre) => !isCountryName(genre));
-      book.settings = places;
+      const genres = book.genres || [];
+      const settings = book.settings || [];
+      if (!settings.length && genres.length) {
+        const places = genres.filter(isCountryName);
+        if (places.length) {
+          book.genres = genres.filter((genre) => !isCountryName(genre));
+          book.settings = places;
+          changed = true;
+          return;
+        }
+      }
+
+      const listeningNotes = genres.filter((genre) => /^(?:audio|audiobook|reread|re-read|audio\s+reread|reread\s+audio)$/i.test(String(genre).replace(/[()]/g, "").trim()));
+      if (!listeningNotes.length) return;
+      book.genres = genres.filter((genre) => !listeningNotes.includes(genre));
+      if (!book.genres.length && settings.length && !settings.some(isCountryName)) {
+        book.genres = settings;
+        book.settings = [];
+      }
       changed = true;
     });
     return changed;
