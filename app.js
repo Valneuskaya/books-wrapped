@@ -515,14 +515,6 @@
     const genres = tally(yearBooks.flatMap((book) => book.genres || []));
     const settings = tally(yearBooks.flatMap((book) => book.settings || []), settingKey);
     const overviewGroups = [];
-    const addOverviewPages = (month, groupBooks) => {
-      const pages = [];
-      for (let index = 0; index < groupBooks.length; index += 12) pages.push(groupBooks.slice(index, index + 12));
-      if (!pages.length) pages.push([]);
-      pages.forEach((pageBooks, pageIndex) => overviewGroups.push({
-        month, pageBooks, pageIndex, pageCount: pages.length, groupCount: groupBooks.length,
-      }));
-    };
     if (overviewMode.value === "month") {
       const months = new Map();
       yearBooks.forEach((book) => {
@@ -530,16 +522,14 @@
         if (!months.has(month)) months.set(month, []);
         months.get(month).push(book);
       });
-      [...months.entries()].forEach(([month, monthBooks]) => addOverviewPages(month, monthBooks));
-    } else addOverviewPages(null, yearBooks);
-    if (!overviewGroups.length) addOverviewPages(null, []);
-    const overviewSpecs = overviewGroups.map(({ month, pageBooks, pageIndex, pageCount, groupCount }) => ({
-      key: month
-        ? `month-${month.slice(5)}${pageCount > 1 ? `-${pageIndex + 1}` : ""}`
-        : pageCount > 1 ? `overview-${pageIndex + 1}` : "overview",
+      [...months.entries()].forEach(([month, pageBooks]) => overviewGroups.push({ month, pageBooks }));
+    } else overviewGroups.push({ month: null, pageBooks: yearBooks });
+    if (!overviewGroups.length) overviewGroups.push({ month: null, pageBooks: [] });
+    const overviewSpecs = overviewGroups.map(({ month, pageBooks }) => ({
+      key: month ? `month-${month.slice(5)}` : "overview",
       title: month ? `${formatMonth(month).toUpperCase()} · MONTHLY READING` : "MY READING YEAR",
       color: "#244737", text: "#f7f3e9", accent: "#d9e784",
-      pageBooks, month, pageIndex, pageCount, groupCount,
+      pageBooks, month, groupCount: pageBooks.length,
     }));
     const specs = [
       ...overviewSpecs,
@@ -578,13 +568,14 @@
 
   function drawCard(spec, yearBooks) {
     const canvas = document.createElement("canvas");
-    canvas.width = 1080; canvas.height = 1350;
+    canvas.width = 1080;
+    canvas.height = Array.isArray(spec.pageBooks) ? overviewCardHeight(spec.pageBooks.length) : 1350;
     const ctx = canvas.getContext("2d");
     const { width: w, height: h } = canvas;
     ctx.fillStyle = spec.color; ctx.fillRect(0, 0, w, h);
     ctx.globalAlpha = .11; ctx.fillStyle = spec.accent;
     ctx.beginPath(); ctx.arc(920, 210, 270, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(60, 1120, 190, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.arc(60, h - 230, 190, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
     ctx.fillStyle = spec.text; ctx.font = "700 25px Arial"; ctx.fillText("BOOKS WRAPPED", 82, 100);
     ctx.textAlign = "right"; ctx.fillText(String(selectedYear), 998, 100); ctx.textAlign = "left";
     ctx.fillStyle = spec.accent; ctx.font = "700 21px Arial"; ctx.fillText(spec.title, 82, 236);
@@ -611,8 +602,8 @@
         ctx.fillStyle = spec.text; ctx.font = "28px Arial"; ctx.fillText("Your next favorite is waiting.", 112, 777);
       }
     }
-    ctx.globalAlpha = .65; ctx.fillStyle = spec.text; ctx.font = "700 18px Arial"; ctx.fillText("YOUR READING STORY", 84, 1260); ctx.globalAlpha = 1;
-    ctx.fillStyle = spec.accent; ctx.font = "32px Arial"; ctx.fillText("✳", 965, 1264);
+    ctx.globalAlpha = .65; ctx.fillStyle = spec.text; ctx.font = "700 18px Arial"; ctx.fillText("YOUR READING STORY", 84, h - 70); ctx.globalAlpha = 1;
+    ctx.fillStyle = spec.accent; ctx.font = "32px Arial"; ctx.fillText("✳", 965, h - 66);
     return canvas;
   }
 
@@ -625,28 +616,26 @@
     ctx.globalAlpha = .84; ctx.font = "32px Arial";
     ctx.fillText(spec.month ? `Reading in ${formatMonth(spec.month)}.` : "A year between the covers.", 88, 500); ctx.globalAlpha = 1;
     ctx.fillStyle = spec.accent; ctx.font = "700 20px Arial";
-    const shelfLabel = spec.pageCount > 1 ? `ON YOUR SHELF · PAGE ${spec.pageIndex + 1} OF ${spec.pageCount}` : "ON YOUR SHELF";
-    ctx.fillText(shelfLabel, 88, 590);
+    ctx.fillText("ON YOUR SHELF", 88, 590);
     if (!titles.length) return;
 
-    const columns = titles.length <= 1 ? 1 : titles.length <= 6 ? 2 : 3;
+    const columns = titles.length <= 2 ? 1 : titles.length <= 6 ? 2 : 3;
     const rows = Math.ceil(titles.length / columns);
-    const gridX = 82; const gridTop = 620; const gridWidth = 916; const gridBottom = 1218;
-    const columnGap = 14; const rowGap = 14;
+    const gridX = 82; const gridTop = 620; const gridWidth = 916; const gridBottom = ctx.canvas.height - 120;
+    const columnGap = 14; const rowGap = 5;
     const cellWidth = (gridWidth - columnGap * (columns - 1)) / columns;
     const cellHeight = (gridBottom - gridTop - rowGap * (rows - 1)) / rows;
-    const firstNumber = spec.pageIndex * 12;
     titles.forEach((book, index) => {
       const column = index % columns;
       const row = Math.floor(index / columns);
       const x = gridX + column * (cellWidth + columnGap);
       const y = gridTop + row * (cellHeight + rowGap);
       ctx.globalAlpha = .1; ctx.fillStyle = spec.text;
-      roundRect(ctx, x, y, cellWidth, cellHeight, 14); ctx.fill(); ctx.globalAlpha = 1;
-      ctx.fillStyle = spec.accent; ctx.font = "700 15px Arial";
-      ctx.fillText(String(firstNumber + index + 1).padStart(2, "0"), x + 14, y + 25);
-      const titleX = x + 14; const titleY = y + 52; const titleWidth = cellWidth - 28;
-      const titleHeight = cellHeight - 62;
+      roundRect(ctx, x, y, cellWidth, cellHeight, 10); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.fillStyle = spec.accent; ctx.font = "700 14px Arial";
+      ctx.fillText(String(index + 1).padStart(2, "0"), x + 10, y + 19);
+      const titleX = x + 36; const titleY = y + 18; const titleWidth = cellWidth - 46;
+      const titleHeight = cellHeight - 10;
       let titleSize = Math.min(32, Math.max(18, Math.round(Math.min(titleWidth, titleHeight) * .12)));
       ctx.font = `${titleSize}px Georgia`;
       let lines = wrapLines(ctx, book.title, titleWidth);
@@ -656,8 +645,15 @@
         lines = wrapLines(ctx, book.title, titleWidth);
       }
       ctx.fillStyle = spec.text;
-      drawWrapped(ctx, book.title, titleX, titleY, titleWidth, titleSize * 1.08, lines.length);
+      drawWrapped(ctx, book.title, titleX, titleY, titleWidth, titleSize * 1.04, lines.length);
     });
+  }
+
+  function overviewCardHeight(bookCount) {
+    if (!bookCount) return 1350;
+    const columns = bookCount <= 2 ? 1 : bookCount <= 6 ? 2 : 3;
+    const rows = Math.ceil(bookCount / columns);
+    return Math.max(1920, 620 + rows * 58 + 155);
   }
 
   function drawWrapped(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
