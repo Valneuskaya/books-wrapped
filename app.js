@@ -61,6 +61,14 @@
       id: editingId || makeId(), title, author: authorInput.value.trim(), finished: storedFinished,
       genres: splitTags(genresInput.value), settings: splitTags(settingsInput.value),
     };
+    const duplicate = books.find((book) => book.id !== editingId && sameBook(book, nextBook));
+    if (duplicate) {
+      selectedYear = Number(duplicate.finished.slice(0, 4));
+      refresh();
+      const author = duplicate.author ? ` by ${duplicate.author}` : "";
+      formMessage.textContent = `“${duplicate.title}”${author} is already on your list (${formatDate(duplicate.finished)}). Edit that entry instead.`;
+      return;
+    }
     const previousBooks = books.slice();
     if (editingId) books = books.map((book) => book.id === editingId ? nextBook : book);
     else books.push(nextBook);
@@ -110,14 +118,28 @@
       return;
     }
 
+    const uniqueBooks = [];
+    let skippedDuplicates = 0;
+    parsed.forEach((book) => {
+      if (books.some((existing) => sameBook(existing, book)) || uniqueBooks.some((existing) => sameBook(existing, book))) {
+        skippedDuplicates += 1;
+      } else uniqueBooks.push(book);
+    });
+    if (!uniqueBooks.length) {
+      bulkMessage.textContent = `All ${skippedDuplicates} ${skippedDuplicates === 1 ? "book is" : "books are"} already on your list. Nothing was added.`;
+      return;
+    }
+
     const previousBooks = books.slice();
-    books.push(...parsed);
+    books.push(...uniqueBooks);
     selectedYear = Number(month.slice(0, 4));
     bulkAddButton.disabled = true;
     try {
       await saveBooks();
       bulkBooksInput.value = "";
-      bulkMessage.textContent = `Added ${parsed.length} ${parsed.length === 1 ? "book" : "books"} for ${formatMonth(month)}.`;
+      const added = `Added ${uniqueBooks.length} ${uniqueBooks.length === 1 ? "book" : "books"} for ${formatMonth(month)}.`;
+      const skipped = skippedDuplicates ? ` Skipped ${skippedDuplicates} duplicate ${skippedDuplicates === 1 ? "entry" : "entries"}.` : "";
+      bulkMessage.textContent = added + skipped;
       refresh();
     } catch (error) {
       books = previousBooks;
@@ -243,6 +265,22 @@
 
   function splitTags(value) { return value.split(",").map((part) => part.trim()).filter(Boolean).slice(0, 12); }
   function makeId() { return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
+
+  function normalizeBookText(value) {
+    return String(value || "").normalize("NFKC")
+      .toLocaleLowerCase()
+      .replace(/ё/g, "е")
+      .replace(/^\s*\d+\s*[.)]\s*/, "")
+      .replace(/[^\p{L}\p{N}]/gu, "");
+  }
+
+  function sameBook(first, second) {
+    const firstTitle = normalizeBookText(first.title);
+    if (!firstTitle || firstTitle !== normalizeBookText(second.title)) return false;
+    const firstAuthor = normalizeBookText(first.author);
+    const secondAuthor = normalizeBookText(second.author);
+    return !firstAuthor || !secondAuthor || firstAuthor === secondAuthor;
+  }
 
   function parseBookLine(rawLine) {
     const line = rawLine.trim()
