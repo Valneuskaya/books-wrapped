@@ -89,13 +89,13 @@
     const parsed = [];
     const errors = [];
     rows.forEach(({ value, line }) => {
-      const match = value.match(/^(.+?)\s+[-–—]\s+(.+)$/);
-      if (!match || !match[1].trim() || !match[2].trim()) {
-        errors.push(`Line ${line}: use Author - Title.`);
+      const parsedLine = parseBookLine(value);
+      if (!parsedLine) {
+        errors.push(`Line ${line}: include an author and title, such as Author - Title or Author “Title”.`);
         return;
       }
       parsed.push({
-        id: makeId(), author: match[1].trim().slice(0, 100), title: match[2].trim().slice(0, 120),
+        id: makeId(), author: parsedLine.author.slice(0, 100), title: parsedLine.title.slice(0, 120),
         finished: month, genres: [], settings: [],
       });
     });
@@ -222,6 +222,17 @@
 
   function splitTags(value) { return value.split(",").map((part) => part.trim()).filter(Boolean).slice(0, 12); }
   function makeId() { return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
+
+  function parseBookLine(rawLine) {
+    const line = rawLine.trim().replace(/^(?:(?:\d+\s*[.)]|[-*•])\s*)+/, "").trim();
+    if (!line) return null;
+    const quotedTitle = line.match(/^(.+?)\s*[«“\"‘'](.+?)[»”\"’']\s*(?:\([^)]*\))?\s*$/);
+    if (quotedTitle) return { author: quotedTitle[1].replace(/[\s:—–-]+$/, "").trim(), title: quotedTitle[2].trim() };
+
+    const separatedTitle = line.match(/^(.+?)\s+[-–—]\s+(.+?)\s*(?:\([^)]*\))?\s*$/);
+    if (separatedTitle) return { author: separatedTitle[1].trim(), title: separatedTitle[2].trim() };
+    return null;
+  }
 
   function beginEdit(book) {
     editingId = book.id;

@@ -31,19 +31,18 @@
             <label class="field-label" for="settings">Where does the story happen? <span>optional</span></label><input id="settings" name="settings" maxlength="160" placeholder="Japan, a small coastal town…">
             <div class="form-actions"><button class="primary-button" type="submit"><span id="submit-label">Add to my reading list</span><span>↗</span></button><button id="cancel-edit" class="cancel-button" type="button" hidden>Cancel edit</button></div><p id="form-message" class="form-message" role="status"></p>
           </form>
-          <details class="bulk-panel">
-            <summary><span class="bulk-summary-icon">＋</span><span><strong>Add several books</strong><small>Paste one author and title per line</small></span></summary>
-            <div class="bulk-content">
-              <label class="field-label" for="bulk-month">Finished in <span>applies to every book</span></label>
-              <input id="bulk-month" type="month" required>
-              <label class="field-label" for="bulk-books">Books <span>Author - Title, one per line</span></label>
-              <textarea id="bulk-books" rows="5" placeholder="Ursula K. Le Guin - The Dispossessed&#10;Kazuo Ishiguro - Klara and the Sun"></textarea>
-              <button id="bulk-add" class="primary-button bulk-button" type="button"><span>Add all books</span><span>↗</span></button>
-              <p id="bulk-message" class="form-message" role="status"></p>
-            </div>
-          </details>
-          <p class="privacy-note"><span>◌</span>Your list is saved in this browser on this device for now.</p>
         </div>
+        <div class="entry-panel bulk-entry-panel">
+          <div class="form-heading"><span class="form-icon">≡</span><div><h3>Add several books</h3><p>Paste a list and add them together.</p></div></div>
+          <label class="field-label" for="bulk-month">Finished in <span>applies to every book</span></label>
+          <input id="bulk-month" type="month" required>
+          <label class="field-label" for="bulk-books">Books <span>one book per line</span></label>
+          <textarea id="bulk-books" rows="9" placeholder="1) Аня Бергман «Ведьмы с Вардё»&#10;2) Fredrik Backman “My friends”&#10;3) Andy Weir “Project Hail Mary” (audio)"></textarea>
+          <p class="bulk-help">Numbering, quotation marks, and notes like “(audio)” are okay.</p>
+          <button id="bulk-add" class="primary-button bulk-button" type="button"><span>Add all books</span><span>↗</span></button>
+          <p id="bulk-message" class="form-message" role="status"></p>
+        </div>
+        <p class="privacy-note"><span>◌</span>Your list is saved in this browser on this device for now.</p>
         <div class="book-list-panel"><div id="empty-state" class="empty-state"><div class="empty-icon">✳</div><h3>Your next story goes here.</h3><p>Add a finished book and your reading recap will start to take shape.</p></div><ul id="book-list" class="book-list" aria-label="Books in your reading list"></ul></div>
       </div>
     </section>

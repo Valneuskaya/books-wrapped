@@ -6,7 +6,7 @@ A first static prototype for a personal reading recap, designed to open in a bro
 ## What it does
 
 - Add a finished book with its finish month and year, genres, and story setting.
-- Add several finished books at once by pasting one `Author - Title` entry per line and choosing their shared finish month.
+- Add several finished books at once by pasting a list with numbering, quoted titles, and optional parenthetical notes; choose their shared finish month.
 - Choose a year and see the total, most-read genre, and most-visited story setting.
 - Edit or remove books from the list.
 - Download three shareable PNG recap cards, or open the device share sheet when supported.

@@ -456,7 +456,7 @@ h2 {
 }
 .library-layout {
   display:grid;
-  grid-template-columns:minmax(300px,.86fr) 1.14fr;
+  grid-template-columns:repeat(2,minmax(0,1fr));
   gap:18px;
   align-items:start
 }
@@ -466,6 +466,24 @@ h2 {
   border-radius:12px;
   background:var(--white)
 }
+.bulk-entry-panel .form-heading { margin-bottom:21px }
+.bulk-entry-panel textarea {
+  display:block;
+  width:100%;
+  min-height:190px;
+  padding:12px;
+  resize:vertical;
+  border:1px solid #e4e1d8;
+  border-radius:6px;
+  outline:none;
+  background:#fffefa;
+  color:var(--ink);
+  font:12px/1.6 "DM Sans",sans-serif
+}
+.bulk-entry-panel textarea:focus { border-color:#829773; box-shadow:0 0 0 3px #82977320 }
+.bulk-entry-panel textarea::placeholder { color:#a6a69e }
+.bulk-help { margin:8px 0 0; color:var(--muted); font-size:10px }
+.book-list-panel,.privacy-note { grid-column:1/-1 }
 .form-heading {
   display:flex;
   align-items:center;
@@ -491,47 +509,6 @@ h2 {
   color:var(--muted);
   font-size:10px
 }
-.bulk-panel {
-  margin-top:22px;
-  padding-top:15px;
-  border-top:1px solid var(--line)
-}
-.bulk-panel summary {
-  display:flex;
-  align-items:center;
-  gap:10px;
-  cursor:pointer;
-  list-style:none
-}
-.bulk-panel summary::-webkit-details-marker { display:none }
-.bulk-summary-icon {
-  display:grid;
-  place-items:center;
-  width:32px;
-  height:32px;
-  border-radius:50%;
-  background:#e8edce;
-  color:var(--green);
-  font-size:19px
-}
-.bulk-panel summary strong,.bulk-panel summary small { display:block }
-.bulk-panel summary strong { color:#44473e; font-size:11px }
-.bulk-panel summary small { margin-top:3px; color:var(--muted); font-size:9px }
-.bulk-content { padding-top:8px }
-.bulk-content textarea {
-  width:100%;
-  min-height:116px;
-  padding:11px 12px;
-  resize:vertical;
-  border:1px solid #e4e1d8;
-  border-radius:6px;
-  outline:none;
-  background:#fffefa;
-  color:var(--ink);
-  font:12px/1.6 "DM Sans",sans-serif
-}
-.bulk-content textarea:focus { border-color:#829773; box-shadow:0 0 0 3px #82977320 }
-.bulk-content textarea::placeholder { color:#a6a69e }
 .bulk-button { margin-top:12px }
 .field-label {
   display:flex;
@@ -755,6 +732,7 @@ h2 {
   .library-layout {
     grid-template-columns:1fr
   }
+  .book-list-panel,.privacy-note { grid-column:auto }
   
 }
 @media(max-width:560px) {
