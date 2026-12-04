@@ -515,6 +515,14 @@
     const genres = tally(yearBooks.flatMap((book) => book.genres || []));
     const settings = tally(yearBooks.flatMap((book) => book.settings || []), settingKey);
     const overviewGroups = [];
+    const addOverviewPages = (month, groupBooks) => {
+      const pages = [];
+      for (let index = 0; index < groupBooks.length; index += 12) pages.push(groupBooks.slice(index, index + 12));
+      if (!pages.length) pages.push([]);
+      pages.forEach((pageBooks, pageIndex) => overviewGroups.push({
+        month, pageBooks, pageIndex, pageCount: pages.length, groupCount: groupBooks.length,
+      }));
+    };
     if (overviewMode.value === "month") {
       const months = new Map();
       yearBooks.forEach((book) => {
@@ -522,14 +530,16 @@
         if (!months.has(month)) months.set(month, []);
         months.get(month).push(book);
       });
-      overviewGroups.push(...[...months.entries()].map(([month, pageBooks]) => ({ month, pageBooks })));
-    } else overviewGroups.push({ month: null, pageBooks: yearBooks });
-    if (!overviewGroups.length) overviewGroups.push({ month: null, pageBooks: [] });
-    const overviewSpecs = overviewGroups.map(({ month, pageBooks }) => ({
-      key: month ? `month-${month.slice(5)}` : "overview",
+      [...months.entries()].forEach(([month, monthBooks]) => addOverviewPages(month, monthBooks));
+    } else addOverviewPages(null, yearBooks);
+    if (!overviewGroups.length) addOverviewPages(null, []);
+    const overviewSpecs = overviewGroups.map(({ month, pageBooks, pageIndex, pageCount, groupCount }) => ({
+      key: month
+        ? `month-${month.slice(5)}${pageCount > 1 ? `-${pageIndex + 1}` : ""}`
+        : pageCount > 1 ? `overview-${pageIndex + 1}` : "overview",
       title: month ? `${formatMonth(month).toUpperCase()} · MONTHLY READING` : "MY READING YEAR",
       color: "#244737", text: "#f7f3e9", accent: "#d9e784",
-      pageBooks, month,
+      pageBooks, month, pageIndex, pageCount, groupCount,
     }));
     const specs = [
       ...overviewSpecs,
@@ -608,41 +618,45 @@
 
   function drawOverviewCard(ctx, spec, yearBooks) {
     ctx.fillStyle = spec.text;
-    if (spec.month) {
-      ctx.font = "600 290px Georgia"; ctx.fillText(String(spec.pageBooks.length), 68, 565);
-      ctx.font = "600 62px Georgia"; ctx.fillText(spec.pageBooks.length === 1 ? "book finished" : "books finished", 86, 665);
-      ctx.globalAlpha = .84; ctx.font = "32px Arial"; ctx.fillText(`Reading in ${formatMonth(spec.month)}.`, 88, 727); ctx.globalAlpha = 1;
-      ctx.fillStyle = spec.accent; ctx.font = "700 20px Arial";
-      ctx.fillText(`BOOKS FINISHED IN ${formatMonth(spec.month).toUpperCase()}`, 88, 850);
-    } else {
-      ctx.font = "600 62px Georgia";
-      ctx.fillText(`${yearBooks.length} ${yearBooks.length === 1 ? "book" : "books"} finished`, 84, 430);
-      ctx.globalAlpha = .84; ctx.font = "32px Arial";
-      ctx.fillText("A year between the covers.", 88, 500); ctx.globalAlpha = 1;
-      ctx.fillStyle = spec.accent; ctx.font = "700 20px Arial";
-      ctx.fillText("ON YOUR SHELF", 88, 590);
-    }
-
     const titles = spec.pageBooks;
+    const count = spec.groupCount ?? yearBooks.length;
+    ctx.font = "600 62px Georgia";
+    ctx.fillText(`${count} ${count === 1 ? "book" : "books"} finished`, 84, 430);
+    ctx.globalAlpha = .84; ctx.font = "32px Arial";
+    ctx.fillText(spec.month ? `Reading in ${formatMonth(spec.month)}.` : "A year between the covers.", 88, 500); ctx.globalAlpha = 1;
+    ctx.fillStyle = spec.accent; ctx.font = "700 20px Arial";
+    const shelfLabel = spec.pageCount > 1 ? `ON YOUR SHELF · PAGE ${spec.pageIndex + 1} OF ${spec.pageCount}` : "ON YOUR SHELF";
+    ctx.fillText(shelfLabel, 88, 590);
     if (!titles.length) return;
-    const listTop = 875;
-    const listBottom = 1235;
-    const rowHeight = (listBottom - listTop) / titles.length;
-    const fontSize = Math.max(6, Math.min(34, Math.round(rowHeight * .46)));
+
+    const columns = titles.length <= 1 ? 1 : titles.length <= 6 ? 2 : 3;
+    const rows = Math.ceil(titles.length / columns);
+    const gridX = 82; const gridTop = 620; const gridWidth = 916; const gridBottom = 1218;
+    const columnGap = 14; const rowGap = 14;
+    const cellWidth = (gridWidth - columnGap * (columns - 1)) / columns;
+    const cellHeight = (gridBottom - gridTop - rowGap * (rows - 1)) / rows;
+    const firstNumber = spec.pageIndex * 12;
     titles.forEach((book, index) => {
-      const centerY = listTop + rowHeight * (index + .5);
-      ctx.fillStyle = spec.accent;
-      ctx.beginPath(); ctx.arc(98, centerY - 7, 7, 0, Math.PI * 2); ctx.fill();
-      let titleSize = fontSize;
+      const column = index % columns;
+      const row = Math.floor(index / columns);
+      const x = gridX + column * (cellWidth + columnGap);
+      const y = gridTop + row * (cellHeight + rowGap);
+      ctx.globalAlpha = .1; ctx.fillStyle = spec.text;
+      roundRect(ctx, x, y, cellWidth, cellHeight, 14); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.fillStyle = spec.accent; ctx.font = "700 15px Arial";
+      ctx.fillText(String(firstNumber + index + 1).padStart(2, "0"), x + 14, y + 25);
+      const titleX = x + 14; const titleY = y + 52; const titleWidth = cellWidth - 28;
+      const titleHeight = cellHeight - 62;
+      let titleSize = Math.min(32, Math.max(18, Math.round(Math.min(titleWidth, titleHeight) * .12)));
       ctx.font = `${titleSize}px Georgia`;
-      let lines = wrapLines(ctx, book.title, 830);
-      while (lines.length * titleSize > rowHeight - 4 && titleSize > 5) {
+      let lines = wrapLines(ctx, book.title, titleWidth);
+      while (lines.length * titleSize * 1.08 > titleHeight && titleSize > 10) {
         titleSize -= 1;
         ctx.font = `${titleSize}px Georgia`;
-        lines = wrapLines(ctx, book.title, 830);
+        lines = wrapLines(ctx, book.title, titleWidth);
       }
       ctx.fillStyle = spec.text;
-      drawWrapped(ctx, book.title, 128, centerY - titleSize * .55, 830, titleSize, lines.length);
+      drawWrapped(ctx, book.title, titleX, titleY, titleWidth, titleSize * 1.08, lines.length);
     });
   }
 
