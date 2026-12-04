@@ -96,7 +96,8 @@
       }
       parsed.push({
         id: makeId(), author: parsedLine.author.slice(0, 100), title: parsedLine.title.slice(0, 120),
-        finished: month, genres: [], settings: [],
+        finished: month, genres: parsedLine.genre ? [parsedLine.genre.slice(0, 80)] : [],
+        settings: parsedLine.setting ? [parsedLine.setting.slice(0, 80)] : [],
       });
     });
     if (errors.length) {
@@ -224,14 +225,30 @@
   function makeId() { return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
 
   function parseBookLine(rawLine) {
-    const line = rawLine.trim().replace(/^(?:(?:\d+\s*[.)]|[-*•])\s*)+/, "").trim();
+    const line = rawLine.trim()
+      .replace(/^(?:(?:\d+\s*[.)]|[-*•])\s*)+/, "")
+      .replace(/\s*\([^()]*\)\s*$/, "")
+      .trim();
     if (!line) return null;
-    const quotedTitle = line.match(/^(.+?)\s*[«“\"‘'](.+?)[»”\"’']\s*(?:\([^)]*\))?\s*$/);
-    if (quotedTitle) return { author: quotedTitle[1].replace(/[\s:—–-]+$/, "").trim(), title: quotedTitle[2].trim() };
+    const quotedTitle = line.match(/^(.+?)\s*[«“\"‘'](.+?)[»”\"’']\s*(.*)$/);
+    if (quotedTitle) {
+      return makeParsedBook(quotedTitle[1], quotedTitle[2], quotedTitle[3]);
+    }
 
-    const separatedTitle = line.match(/^(.+?)\s+[-–—]\s+(.+?)\s*(?:\([^)]*\))?\s*$/);
-    if (separatedTitle) return { author: separatedTitle[1].trim(), title: separatedTitle[2].trim() };
+    const separatedTitle = line.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+    if (separatedTitle) {
+      const parts = separatedTitle[2].split(/\s*[,;]\s*/);
+      return makeParsedBook(separatedTitle[1], parts[0], parts.slice(1).join(","));
+    }
     return null;
+  }
+
+  function makeParsedBook(author, title, metadata) {
+    const details = metadata.replace(/^[,;\s]+/, "").split(/\s*[,;]\s*/).map((part) => part.trim()).filter(Boolean);
+    const cleanAuthor = author.replace(/[\s:—–-]+$/, "").trim();
+    const cleanTitle = title.trim();
+    if (!cleanAuthor || !cleanTitle) return null;
+    return { author: cleanAuthor, title: cleanTitle, genre: details[0] || "", setting: details[1] || "" };
   }
 
   function beginEdit(book) {
