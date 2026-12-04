@@ -15,6 +15,10 @@ In a regular browser, the list is saved locally on that device. When opened as a
 
 Cloud saving requires the app to be deployed to Netlify and the private `TELEGRAM_BOT_TOKEN` environment variable to be set in the Netlify project settings. Do not put the bot token in this repository or in browser code.
 
+## Telegram welcome flow
+
+After the latest deploy is live, run `node scripts/register-telegram-bot.mjs` in an interactive Terminal. Enter the Netlify HTTPS URL (or press Enter to use the current URL), then enter the bot token at the hidden prompt. The script configures the Telegram description, `/start` and `/help` commands, and webhook without saving or printing the token. The same token must be set as `TELEGRAM_BOT_TOKEN` in Netlify. If the Netlify URL changes later, update `BOOKS_WRAPPED_APP_URL` in Netlify and run the registration script again.
+
 ## Run locally
 
 Open `index.html` in a browser, or serve this folder with any static file server.
