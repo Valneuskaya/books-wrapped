@@ -235,8 +235,8 @@ function welcomeKeyboard() {
 
 function formatWelcome(command) {
   return command === "help"
-    ? "Send a finished-book list, one author and title per line, and I’ll help add it. You can also open the app to add or edit books and create your recap cards."
-    : "Welcome to Books Wrapped! 📚\n\nSend me a finished-book list to add several books at once. I’ll ask when you finished them and show you what I understood before saving.\n\nYou can also manage your list and make recap cards in the app.";
+    ? "Send one finished book per line as Author - Title. Add optional genre and place with more dashes: Author - Title - genre - place. You can leave either field out. A country is recognized as a place; label a city, for example “place: Tokyo”. I’ll ask when you finished the books and show a preview before saving."
+    : "Welcome to Books Wrapped! 📚\n\nSend one finished book per line as Author - Title. Add optional genre and place with more dashes: Author - Title - genre - place. You can leave either field out. For a city, add “place:”, for example “place: Tokyo”.\n\nI’ll ask when you finished the books and show a preview before saving. You can also manage your list and make recap cards in the app.";
 }
 
 async function sendWelcome(chatId, command) {

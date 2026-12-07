@@ -25,6 +25,7 @@ import { isCountryName, parseBookLine, sameBook, settingKey } from "./book-impor
   const downloadCardsButton = document.querySelector("#download-cards");
   const downloadLabel = document.querySelector("#download-label");
   const shareCardsButton = document.querySelector("#share-cards");
+  const privacyCopy = document.querySelector("#privacy-copy");
   const telegramInitData = window.Telegram?.WebApp?.initData || "";
   const cloudMode = Boolean(telegramInitData);
   let books = cloudMode ? [] : loadBooks();
@@ -38,6 +39,7 @@ import { isCountryName, parseBookLine, sameBook, settingKey } from "./book-impor
     window.Telegram.WebApp.expand();
   }
   if (cloudMode) downloadLabel.textContent = "Send cards to Telegram";
+  if (cloudMode) privacyCopy.textContent = "Your list follows your Telegram account across devices.";
 
   finishedInput.value = thisMonth();
   bulkMonthInput.value = thisMonth();

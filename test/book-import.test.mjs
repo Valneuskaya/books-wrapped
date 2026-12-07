@@ -24,6 +24,30 @@ test("parses optional genre and place after a quoted title", () => {
   });
 });
 
+test("parses dash-separated genre and place, including each optional field alone", () => {
+  assert.deepEqual(parseBookLine("Anya Bergman - The Witches of Vardo - historical novel - Norway"), {
+    author: "Anya Bergman", title: "The Witches of Vardo", genre: "historical novel", setting: "Norway",
+  });
+  assert.deepEqual(parseBookLine("Yuzuki Asako - Butter - Japan"), {
+    author: "Yuzuki Asako", title: "Butter", genre: "", setting: "Japan",
+  });
+  assert.deepEqual(parseBookLine("Andy Weir - Project Hail Mary - science fiction"), {
+    author: "Andy Weir", title: "Project Hail Mary", genre: "science fiction", setting: "",
+  });
+});
+
+test("supports labels for city places in dash-separated metadata", () => {
+  assert.deepEqual(parseBookLine("Andy Weir - Project Hail Mary - genre: science fiction - place: Tokyo"), {
+    author: "Andy Weir", title: "Project Hail Mary", genre: "science fiction", setting: "Tokyo",
+  });
+});
+
+test("parses dash-separated metadata after a quoted title with an apostrophe", () => {
+  assert.deepEqual(parseBookLine("Margaret Atwood “The Handmaid's Tale” - dystopian fiction - Canada"), {
+    author: "Margaret Atwood", title: "The Handmaid's Tale", genre: "dystopian fiction", setting: "Canada",
+  });
+});
+
 test("does not treat a listening note as the genre", () => {
   assert.deepEqual(parseBookLine('1. Margaret Atwood - “The Testaments” (audio), антиутопия'), {
     author: "Margaret Atwood", title: "The Testaments", genre: "антиутопия", setting: "",

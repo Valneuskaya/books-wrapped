@@ -14,7 +14,13 @@ export function parseBookLine(rawLine) {
 
   const separatedTitle = line.match(/^(.+?)\s+[-–—]\s+(.+)$/);
   if (separatedTitle) {
-    const body = separatedTitle[2].replace(/\s*\([^()]*\)(?=\s*(?:[,;]|$))/g, "");
+    const body = separatedTitle[2].replace(/\s*\([^()]*\)(?=\s*(?:[-–—,;]|$))/g, "");
+    const dashParts = body.split(/\s+[-–—]\s+/);
+    if (dashParts.length > 1) {
+      const titleParts = dashParts.shift().split(/\s*[,;]\s*/);
+      const metadata = [...titleParts.slice(1), ...dashParts].join(",");
+      return makeParsedBook(separatedTitle[1], titleParts[0], metadata);
+    }
     const parts = body.split(/\s*[,;]\s*/);
     return makeParsedBook(separatedTitle[1], parts[0], parts.slice(1).join(","));
   }
@@ -23,7 +29,8 @@ export function parseBookLine(rawLine) {
 
 function makeParsedBook(author, title, metadata) {
   const cleanedMetadata = metadata.replace(/\s*\([^()]*\)/g, "");
-  const details = cleanedMetadata.replace(/^[,;\s]+|[,;\s]+$/g, "").split(/\s*[,;]\s*/).map((part) => part.trim()).filter(Boolean);
+  const details = cleanedMetadata.replace(/^[,;\s-–—]+|[,;\s-–—]+$/g, "")
+    .split(/\s*[,;]\s*|\s+[-–—]\s+/).map((part) => part.trim()).filter(Boolean);
   const cleanAuthor = author.replace(/[\s:—–-]+$/, "").trim();
   const cleanTitle = title.trim();
   if (!cleanAuthor || !cleanTitle) return null;

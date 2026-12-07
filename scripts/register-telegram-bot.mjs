@@ -15,7 +15,7 @@ const botToken = await readHidden("New Books Wrapped bot token (input hidden): "
 if (!botToken) throw new Error("No bot token entered.");
 
 const shortDescription = "Your reading list, wrapped in story cards 📚";
-const description = "Add finished books and turn your reading year into shareable cards for total books, favorite genres, and story settings.";
+const description = "Send finished-book lists, one title per line: Author - Title - genre - place. A country can stand alone as a place; label a city, for example place: Tokyo. Choose when you finished the books and confirm the preview before adding them.";
 const webhookUrl = new URL("/.netlify/functions/telegram-webhook", parsedUrl).toString();
 
 await telegram("setMyDescription", { description });

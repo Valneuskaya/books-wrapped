@@ -6,8 +6,8 @@ A first static prototype for a personal reading recap, designed to open in a bro
 ## What it does
 
 - Add a finished book with its finish month and year, genres, and story setting.
-- Add several finished books at once by pasting a list with numbering, quoted titles, optional genres and story settings, and parenthetical notes; choose their shared finish month.
-- Send a finished-book list to the Telegram bot; choose the finish month, review the parsed books, and confirm before saving. Duplicate books are skipped.
+- Add several finished books at once by pasting a list with numbering, quoted titles, optional genres and story settings, and parenthetical notes; choose their shared finish month. Metadata can follow the title after commas or dashes.
+- Send a finished-book list to the Telegram bot; choose the finish month, review the parsed books, and confirm before saving. Add an optional genre and place with dashes after the title. A country name can stand alone as a place; prefix a city with `place:`, for example `place: Tokyo`. Duplicate books are skipped.
 - Keep book titles, author names, and genre or setting labels in their original language; country names in English and Russian are recognized as the same setting for recap counts.
 - Choose a year and see the total, most-read genre, and most-visited story setting.
 - Edit or remove books from the list.
