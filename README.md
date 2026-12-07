@@ -7,6 +7,7 @@ A first static prototype for a personal reading recap, designed to open in a bro
 
 - Add a finished book with its finish month and year, genres, and story setting.
 - Add several finished books at once by pasting a list with numbering, quoted titles, optional genres and story settings, and parenthetical notes; choose their shared finish month.
+- Send a finished-book list to the Telegram bot; choose the finish month, review the parsed books, and confirm before saving. Duplicate books are skipped.
 - Keep book titles, author names, and genre or setting labels in their original language; country names in English and Russian are recognized as the same setting for recap counts.
 - Choose a year and see the total, most-read genre, and most-visited story setting.
 - Edit or remove books from the list.
@@ -21,7 +22,7 @@ When opened as a Telegram Mini App, the recap cards are sent to the reader's bot
 
 ## Telegram welcome flow
 
-After the latest deploy is live, run `node scripts/register-telegram-bot.mjs` in an interactive Terminal. Enter the Netlify HTTPS URL (or press Enter to use the current URL), then enter the bot token at the hidden prompt. The script configures the Telegram description, `/start` and `/help` commands, and webhook without saving or printing the token. The same token must be set as `TELEGRAM_BOT_TOKEN` in Netlify. If the Netlify URL changes later, update `BOOKS_WRAPPED_APP_URL` in Netlify and run the registration script again.
+After the latest deploy is live, run `node scripts/register-telegram-bot.mjs` in an interactive Terminal. Enter the Netlify HTTPS URL (or press Enter to use the current URL), then enter the bot token at the hidden prompt. The script configures the Telegram description, `/start`, `/help`, and `/cancel` commands, and webhook without saving or printing the token. The same token must be set as `TELEGRAM_BOT_TOKEN` in Netlify. If the Netlify URL changes later, update `BOOKS_WRAPPED_APP_URL` in Netlify and run the registration script again.
 
 ## Run locally
 

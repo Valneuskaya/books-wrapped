@@ -24,15 +24,16 @@ await telegram("setMyCommands", {
   commands: [
     { command: "start", description: "Open Books Wrapped" },
     { command: "help", description: "How Books Wrapped works" },
+    { command: "cancel", description: "Cancel a pending book import" },
   ],
 });
 await telegram("setWebhook", {
   url: webhookUrl,
   secret_token: getWebhookSecret(botToken),
-  allowed_updates: ["message"],
+  allowed_updates: ["message", "callback_query"],
 });
 
-stdout.write("Bot description, commands, and /start webhook are configured.\n");
+stdout.write("Bot description, commands, and Books Wrapped webhook are configured.\n");
 stdout.write("Open the bot and send /start to see the welcome message and app button.\n");
 
 async function telegram(method, payload) {

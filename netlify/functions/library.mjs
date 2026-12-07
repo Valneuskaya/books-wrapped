@@ -1,11 +1,5 @@
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { getStore } from "@netlify/blobs";
-
-const STORE = getStore({
-  name: "books-wrapped-readers",
-  region: "eu-central-1",
-  consistency: "strong",
-});
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { readerKeyFromTelegramId, STORE } from "../lib/reader-store.mjs";
 
 export default async function library(request) {
   if (request.method !== "GET" && request.method !== "PUT") {
@@ -69,8 +63,7 @@ function getReaderKey(initData, botToken) {
   catch { return null; }
   if (!Number.isSafeInteger(user?.id) || user.id <= 0) return null;
 
-  const pseudonymousId = createHash("sha256").update(String(user.id)).digest("hex");
-  return `reader:${pseudonymousId}`;
+  return readerKeyFromTelegramId(user.id);
 }
 
 function sanitizeBooks(value) {
